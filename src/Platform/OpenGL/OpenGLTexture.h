@@ -1,3 +1,5 @@
+#pragma once
+
 #include "Adachi/Renderer/Texture.h"
 #include <cstdint>
 #include <glm/glm.hpp>
@@ -11,10 +13,11 @@ public:
     OpenGLTexture(const ImageData& data, TextureSemantic semantic, TextureDesc desc);
     ~OpenGLTexture() override;
 
-    GLuint GetID(){ return m_RendererID;}
-    GLuint GetTextureUnit(){return m_TextureUnit;}
-    void Bind() override;
-    void UnBind() override;
+    GLuint GetID() const{ return m_RendererID;}
+    int32_t GetTextureUnit() const override {return m_TextureUnit;};
+    GLenum GetTextureTarget() const{ return GL_TEXTURE_2D;}
+    void Bind() const override;
+    void UnBind() const override;
 
     static void ActiveTexture(uint32_t textureunit);
 private:

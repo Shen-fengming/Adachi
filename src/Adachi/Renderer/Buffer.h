@@ -5,10 +5,10 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
-#include <span>
 #include <string>
 
 #include "Adachi/Diagnostics/Debug.h"
+#include "Adachi/Renderer/RenderEnums.h"
 
 namespace Adachi {
 enum class ShaderUniformType
@@ -25,8 +25,10 @@ static uint32_t ShaderDataTypeSize(ShaderUniformType type)
         case ShaderUniformType::Float2:   return 4 * 2;
         case ShaderUniformType::Float3:   return 4 * 3;
         case ShaderUniformType::Float4:   return 4 * 4;
+
         case ShaderUniformType::Mat3:     return 4 * 3 * 3;
         case ShaderUniformType::Mat4:     return 4 * 4 * 4;
+        
         case ShaderUniformType::Int:      return 4;
         case ShaderUniformType::Int2:     return 4 * 2;
         case ShaderUniformType::Int3:     return 4 * 3;
@@ -124,15 +126,22 @@ private:
 
 class VertexBuffer{
 public:
+    VertexBuffer(BufferLayout layout, PrimitiveTopology topology)
+        :m_BufferLayout(std::move(layout)), m_Topology(topology)
+    {}
     virtual ~VertexBuffer() = default;
 
     virtual void Bind() const = 0;
     virtual void Unbind() const = 0;
 
-    virtual const BufferLayout& GetLayout() const = 0;
-    virtual void SetLayout(BufferLayout& bufferlayout) = 0;
+    const BufferLayout& GetLayout() const {return m_BufferLayout;}
+    void SetLayout(BufferLayout& bufferlayout) {m_BufferLayout = bufferlayout;}
 
-    static std::shared_ptr<VertexBuffer> Create(const void* data, uint32_t size, BufferLayout bufferlayout);
+
+    static std::shared_ptr<VertexBuffer> Create(const void* data, uint32_t size, BufferLayout bufferlayout, PrimitiveTopology topology);
+protected:
+    BufferLayout m_BufferLayout;
+    PrimitiveTopology m_Topology;
 };
 
 enum class IndexType {
@@ -157,15 +166,24 @@ constexpr std::size_t GetIndexTypeSize(IndexType type)
 class IndexBuffer
 {
 public:
+    IndexBuffer(uint32_t count, IndexType type, PrimitiveTopology topology)
+        :m_Count(count), m_IndexType(type), m_Topology(topology)
+    {}
     virtual ~IndexBuffer() = default;
 
     virtual void Bind() const = 0;
     virtual void UnBind() const = 0;
-    virtual std::uint32_t GetCount() const = 0;
+    
+    uint32_t GetCount() const {return m_Count;}
+    PrimitiveTopology GetTopology() const {return m_Topology;}
 
     // Span enables various kind of input: vector, array, etc. as long as it is a contiguous sequence of uint32_t
     // the indices can die after the construction
-    static std::shared_ptr<IndexBuffer> Create(const void* data, uint32_t count, IndexType indextype);
+    static std::shared_ptr<IndexBuffer> Create(const void* data, uint32_t count, IndexType indextype, PrimitiveTopology topology);
+protected:
+    uint32_t m_Count = 0;
+    IndexType m_IndexType;
+    PrimitiveTopology m_Topology;
 };
 
 }

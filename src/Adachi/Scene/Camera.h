@@ -66,8 +66,8 @@ private:
 	);
     }
 private:
-    glm::vec3 m_Eye =       glm::vec3(0.0f, 0.0f, 3.0f);
-    glm::vec3 m_Center =    glm::vec3(0.0f, 0.0f, 0.0f);
+    glm::vec3 m_Eye =       glm::vec3(0.0f, 1.0f, 3.0f);
+    glm::vec3 m_Center =    glm::vec3(0.0f, 1.0f, 0.0f);
     glm::vec3 m_Up =        glm::vec3(0.0f, 1.0f, 0.0f);
 
     float m_Fovy =      glm::radians(45.0f);

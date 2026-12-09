@@ -136,14 +136,19 @@ void OpenGLVertexArray::AddVertexBuffer(std::shared_ptr<VertexBuffer> vertexBuff
     m_VertexBuffers.push_back(std::move(vertexBuffer));
 }
 
-// void OpenGLVertexArray::SetIndexBuffer(std::shared_ptr<IndexBuffer> indexBuffer){
-//     ADACHI_PROFILE_FUNCTION();
+void OpenGLVertexArray::SetPatch(TerrainMeshDesc desc)
+{
+    Bind();
 
-//     Bind();
-//     indexBuffer->Bind();
+    GLCall(glPatchParameteri(GL_PATCH_VERTICES, desc.controlPointsPerPatch));
+    *m_TerrainDesc = desc;
+}
 
-//     m_IndexBuffer = std::move(indexBuffer);
-// }
+uint32_t OpenGLVertexArray::GetPatchSize() const
+{
+    auto& desc = *m_TerrainDesc;
+    return desc.VertexCount();
+}
 
 void OpenGLVertexArray::PrintOpenGLCurrent()
 {

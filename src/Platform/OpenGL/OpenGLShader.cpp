@@ -1,20 +1,29 @@
-#include <filesystem>
+#include <cstdint>
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <memory>
+#include <vector>
 
 #include "OpenGLShader.h"
 #include "Adachi/Diagnostics/Debug.h"
 #include "Adachi/Diagnostics/Log.h"
 #include "Adachi/Diagnostics/Profiler.h"
+#include "Adachi/Renderer/Shader.h"
 #include "Adachi/Renderer/UniformValue.h"
 #include "Platform/OpenGL/OpenGLDebug.h"
+#include "Platform/OpenGL/OpenGLUniformbuffer.h"
 
 namespace Adachi{
 
-OpenGLShader::OpenGLShader(const char* vertexShaderCode, const char* fragmentShaderCode)
+OpenGLShader::OpenGLShader(const ShaderProgramSource& source)
 {
-    CompileShader(vertexShaderCode, fragmentShaderCode);
+    if(source.tessEvaluation == nullptr)
+        CompileShader(source.vertex, source.fragment);
+    else
+        CompileShader(source.vertex, source.fragment, source.tessControl, source.tessEvaluation);
+
+    Reflect();
 }
 
 OpenGLShader::~OpenGLShader(){
@@ -35,89 +44,6 @@ void OpenGLShader::Unbind() const
     ADACHI_PROFILE_FUNCTION();
 
     glUseProgram(0);
-}
-
-void OpenGLShader::SetUniform(
-    GLint location,
-    const UniformValue& value)
-{
-    // A uniform optimized out by the shader has location -1.
-    if (location == -1)
-        return;
-
-    if (const auto* integer = std::get_if<int>(&value))
-    {
-        glUniform1i(
-            location,
-            static_cast<GLint>(*integer));
-    }
-    else if (const auto* integers =
-                 std::get_if<std::vector<int>>(&value))
-    {
-        if (integers->empty())
-            return;
-
-        if (integers->size() >
-            static_cast<std::size_t>(
-                std::numeric_limits<GLsizei>::max()))
-        {
-            throw std::length_error(
-                "Uniform array is too large.");
-        }
-
-        // Convert std::vector<int> into OpenGL's exact integer type.
-        const std::vector<GLint> converted(
-            integers->begin(),
-            integers->end());
-
-        glUniform1iv(
-            location,
-            static_cast<GLsizei>(converted.size()),
-            converted.data());
-    }
-    else if (const auto* number = std::get_if<float>(&value))
-    {
-        glUniform1f(
-            location,
-            static_cast<GLfloat>(*number));
-    }
-    else if (const auto* vector = std::get_if<glm::vec2>(&value))
-    {
-        glUniform2fv(
-            location,
-            1,
-            glm::value_ptr(*vector));
-    }
-    else if (const auto* vector = std::get_if<glm::vec3>(&value))
-    {
-        glUniform3fv(
-            location,
-            1,
-            glm::value_ptr(*vector));
-    }
-    else if (const auto* vector = std::get_if<glm::vec4>(&value))
-    {
-        glUniform4fv(
-            location,
-            1,
-            glm::value_ptr(*vector));
-    }
-    else if (const auto* matrix = std::get_if<glm::mat3>(&value))
-    {
-        glUniformMatrix3fv(
-            location,
-            1,
-            GL_FALSE,
-            glm::value_ptr(*matrix));
-    }
-    else if (const auto* matrix = std::get_if<glm::mat4>(&value))
-    {
-        glUniformMatrix4fv(
-            location,
-            1,
-            GL_FALSE,
-            glm::value_ptr(*matrix));
-    }
 }
 
 void OpenGLShader::CompileShader(const char* vertexShaderCode, const char* fragmentShaderCode)
@@ -159,6 +85,471 @@ void OpenGLShader::CompileShader(const char* vertexShaderCode, const char* fragm
 
     GLCall(glDeleteShader(vertexShader));
     GLCall(glDeleteShader(fragmentShader));
+}
+
+void OpenGLShader::CompileShader(const char* vertexShaderCode, const char* fragmentShaderCode, const char* tesControlShaderCode, const char* tesEvaluationShaderCode)
+{
+    unsigned int vertexShader{}, fragmentShader{}, tesControlShader{}, tesEvaluationShader{};
+
+    int success{};
+    char infoLog[512]{};
+
+    vertexShader = glCreateShader(GL_VERTEX_SHADER);
+    GLCall(glShaderSource(vertexShader, 1, &vertexShaderCode, NULL));
+    GLCall(glCompileShader(vertexShader));
+    GLCall(glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success));
+    if (!success) {
+      glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
+    }
+    ADACHI_CORE_ASSERT(success, "Vertex shader creation failed: {}", infoLog);
+
+    fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
+    GLCall(glShaderSource(fragmentShader, 1, &fragmentShaderCode, NULL));
+    GLCall(glCompileShader(fragmentShader));
+    GLCall(glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success));
+    if (!success) {
+      glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
+    }
+    ADACHI_CORE_ASSERT(success, "Fragment shader creation failed: {}", infoLog);
+
+    tesControlShader = glCreateShader(GL_TESS_CONTROL_SHADER);
+    GLCall(glShaderSource(tesControlShader, 1, &tesControlShaderCode, NULL));
+    GLCall(glCompileShader(tesControlShader));
+    GLCall(glGetShaderiv(tesControlShader, GL_COMPILE_STATUS, &success));
+    if (!success) {
+      glGetShaderInfoLog(tesControlShader, 512, NULL, infoLog);
+    }
+    ADACHI_CORE_ASSERT(success, "Tesselation control shader creation failed: {}", infoLog);
+
+    tesEvaluationShader = glCreateShader(GL_TESS_EVALUATION_SHADER);
+    GLCall(glShaderSource(tesEvaluationShader, 1, &tesEvaluationShaderCode, NULL));
+    GLCall(glCompileShader(tesEvaluationShader));
+    GLCall(glGetShaderiv(tesEvaluationShader, GL_COMPILE_STATUS, &success));
+    if (!success) {
+      glGetShaderInfoLog(tesEvaluationShader, 512, NULL, infoLog);
+    }
+    ADACHI_CORE_ASSERT(success, "Tesselation evaluation shader creation failed: {}", infoLog);
+
+    m_RendererID = glCreateProgram();
+    GLCall(glAttachShader(m_RendererID, vertexShader));
+    GLCall(glAttachShader(m_RendererID, fragmentShader));
+    GLCall(glAttachShader(m_RendererID, tesControlShader));
+    GLCall(glAttachShader(m_RendererID, tesEvaluationShader));
+    GLCall(glGetProgramiv(m_RendererID, GL_LINK_STATUS, &success));
+    if (!success) {
+      glGetProgramInfoLog(m_RendererID, 512, NULL, infoLog);
+    }
+    ADACHI_CORE_ASSERT(success, "Shader linking failed: {}", infoLog);
+
+    GLCall(glDeleteShader(vertexShader));
+    GLCall(glDeleteShader(fragmentShader));
+    GLCall(glDeleteShader(tesControlShader));
+    GLCall(glDeleteShader(tesEvaluationShader));
+}
+
+void OpenGLShader::Reflect()
+{
+    decltype(m_ShaderUniforms) reflectedShaderUniforms;
+    decltype(m_ShaderSamplers) reflectedShaderSamplers;
+    decltype(m_UniformBuffers) reflectedUniformBuffers;
+
+    // Uniform Buffer
+    GLint blockCount = 0;
+    glGetProgramiv(m_RendererID,GL_ACTIVE_UNIFORM_BLOCKS,&blockCount);
+    std::vector<std::string> blockNames(static_cast<std::size_t>(blockCount));
+
+    for (GLint i = 0; i < blockCount; ++i)
+    {
+        const GLuint blockIndex = static_cast<GLuint>(i);
+
+        GLint nameCapacity = 0;
+        glGetActiveUniformBlockiv(
+            m_RendererID,
+            blockIndex,
+            GL_UNIFORM_BLOCK_NAME_LENGTH,
+            &nameCapacity);
+
+        std::vector<GLchar> nameBuffer(static_cast<std::size_t>(nameCapacity));
+
+        GLsizei nameLength = 0;
+        glGetActiveUniformBlockName(
+            m_RendererID,
+            blockIndex,
+            nameCapacity,
+            &nameLength,
+            nameBuffer.data());
+        std::string name(nameBuffer.data(),static_cast<std::size_t>(nameLength));
+
+        UniformBufferInfo info{};
+        info.blockIndex = blockIndex;
+
+        GLint bindingPoint = 0;
+        glGetActiveUniformBlockiv(
+            m_RendererID,
+            blockIndex,
+            GL_UNIFORM_BLOCK_BINDING,
+            &bindingPoint);
+        info.bindingPoint = static_cast<GLuint>(bindingPoint);
+
+        glGetActiveUniformBlockiv(
+            m_RendererID,
+            blockIndex,
+            GL_UNIFORM_BLOCK_DATA_SIZE,
+            &info.byteSize);
+
+        glGetActiveUniformBlockiv(
+            m_RendererID,
+            blockIndex,
+            GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS,
+            &info.memberCount);
+
+        blockNames[static_cast<std::size_t>(i)] = name;
+        reflectedUniformBuffers.emplace(std::move(name), std::move(info));
+    }
+
+    //Reflect all active uniforms: 1.shader uniforms 2.texture samplers 3.members of uniform-block.
+    GLint uniformCount = 0;
+    GLint maxNameLength = 0;
+
+    glGetProgramiv(m_RendererID, GL_ACTIVE_UNIFORMS, &uniformCount);
+    glGetProgramiv(m_RendererID, GL_ACTIVE_UNIFORM_MAX_LENGTH, &maxNameLength);
+
+    if (uniformCount > 0)
+    {
+        std::vector<GLchar> nameBuffer(static_cast<std::size_t>(maxNameLength));
+
+        for (GLint i = 0; i < uniformCount; ++i)
+        {
+            const GLuint uniformIndex = static_cast<GLuint>(i);
+
+            GLsizei nameLength = 0;
+            GLint activeArraySize = 0;
+            GLenum type = 0;
+
+            glGetActiveUniform(
+                m_RendererID,
+                static_cast<GLuint>(i),
+                maxNameLength,
+                &nameLength,
+                &activeArraySize,
+                &type,
+                nameBuffer.data());
+
+            
+            std::string name(nameBuffer.data(),static_cast<std::size_t>(nameLength));
+
+            const auto queryUniformProperty =
+                [&](GLenum property) -> GLint
+                {
+                    GLint value = 0;
+                    glGetActiveUniformsiv(
+                        m_RendererID,
+                        1,
+                        &uniformIndex,
+                        property,
+                        &value);
+                    return value;
+                };
+
+            const GLint blockIndex = queryUniformProperty(GL_UNIFORM_BLOCK_INDEX);
+            if (blockIndex != -1)
+            {
+                // Current active uniform is a member of uniform block
+                auto arrayStride = queryUniformProperty(GL_UNIFORM_ARRAY_STRIDE);
+                auto enumType = ToUniformValueEnum(type, arrayStride);
+
+                OpenGLUniformBufferElement member{UniformElement{enumType, static_cast<std::uint32_t>(activeArraySize)}};
+                member.Offset = queryUniformProperty(GL_UNIFORM_OFFSET);
+                member.ArrayStride = arrayStride;
+                member.MatrixColumnStride = queryUniformProperty(GL_UNIFORM_MATRIX_STRIDE);
+                member.IsRowMajor = queryUniformProperty(GL_UNIFORM_IS_ROW_MAJOR) != 0;
+
+                const auto& blockName = blockNames.at(static_cast<std::size_t>(blockIndex));
+                reflectedUniformBuffers.at(blockName).elements.emplace(std::move(name),std::move(member));
+
+                continue;
+            }
+
+
+            const GLint location = glGetUniformLocation(m_RendererID, name.c_str());
+            // Some active uniforms, such as atomic counters,
+            // have no ordinary uniform location.
+            if (location == -1)
+                continue;
+
+            const auto target = GetSamplerTextureTarget(type);
+
+            if (target)
+            {
+                SamplerInfo info{};
+                info.type = type;
+                info.location = location;
+                info.activeArraySize = activeArraySize;
+                info.textureTarget = *target;
+                info.storage = std::nullopt;
+
+                reflectedShaderSamplers.emplace(std::move(name), std::move(info));
+            }
+            else 
+            {
+                // noraml uniform
+                // A one-element array still has an array name.
+                // Self-defined struct in OpenGL like 
+                // struct Light{vec4 color; float intensity;};
+                // uniform Light lights[4]
+                // You get names like 
+                // lights[0].color        GL_FLOAT_VEC3  1
+                // lights[0].intensity    GL_FLOAT       1
+                // lights[1].color        GL_FLOAT_VEC3  1
+                // lights[1].intensity    GL_FLOAT       1
+                // lights[0].color is a struct member, but treated as single uniform, not an array uniform.
+                const bool hasArraySuffix = name.size() >= 3 && name.compare(name.size() - 3, 3, "[0]") == 0;
+
+                UniformInfo info{location,UniformElement{ToUniformValueEnum(type, activeArraySize > 1 || hasArraySuffix), static_cast<std::uint32_t>(activeArraySize)}};
+
+                reflectedShaderUniforms.emplace(std::move(name), std::move(info));
+            }
+        }
+    }
+
+    m_ShaderSamplers.swap(reflectedShaderSamplers);
+    m_ShaderUniforms.swap(reflectedShaderUniforms);
+
+    for(auto& [name, uniformBuffer]: reflectedUniformBuffers)
+    {
+        uniformBuffer.GenerateIndices();
+    }
+    m_UniformBuffers.swap(reflectedUniformBuffers);
+}
+
+bool OpenGLShader::ExamineUniformValue(const std::string& uniformName, const UniformValue& uniformValue)
+{
+    auto it = m_ShaderUniforms.find(uniformName);
+    if(it == m_ShaderUniforms.end())
+    {
+        ADACHI_CORE_ERROR_AT("Uniform name {} not found in shader", uniformName);
+        return false;
+    }
+    auto& storedInfo = it->second;
+
+    auto result = std::visit([&](const auto& value)->bool
+        {
+            using T = std::decay_t<decltype(value)>;
+            using Traits = UniformTraits<T>;
+            using Element = typename Traits::Element;
+
+            auto newValueType = GetType(value);
+            auto newValueCount = UniformElement::Count(value);
+
+            if(storedInfo.requirement.Type != newValueType)
+            {
+                ADACHI_CORE_ERROR_AT("Uniform {} expect type {}, get type {}",
+                    uniformName,
+                    ToString(storedInfo.requirement.Type),
+                    ToString(newValueType)
+                );
+                return false;
+            }
+            if(storedInfo.requirement.ElementCount != newValueCount)
+            {
+                ADACHI_CORE_ERROR_AT("Uniform {} expect element count {}, get count {}",
+                    uniformName,
+                    storedInfo.requirement.ElementCount,
+                    newValueCount
+                );
+                return false;
+            }
+
+            return true;
+        },
+        uniformValue
+    );
+
+    return result;
+}
+
+bool OpenGLShader::SetUniformValue(const std::string& uniformName, const UniformValue& uniformValue)
+{
+    auto& storedInfo = m_ShaderUniforms.at(uniformName);
+    if (storedInfo.storage && storedInfo.storage.value() == uniformValue)
+    {
+        return false;
+    }
+
+    std::visit([&](const auto& value)->void
+        {
+            using T = std::decay_t<decltype(value)>;
+            using Traits = UniformTraits<T>;
+            using Element = typename Traits::Element;
+
+            if constexpr (Traits::isArray) {
+                const auto count = static_cast<GLsizei>(value.size());
+                
+                if constexpr (std::is_same_v<Element, bool>)
+                {
+                    UniformValueTraits<bool>::upload(storedInfo.location, value);
+                }
+                else if constexpr (std::is_arithmetic_v<Element>)
+                {
+                    UniformValueTraits<Element>::upload(storedInfo.location, count, value.data());
+                }
+                else
+                {
+                    UniformValueTraits<Element>::upload(storedInfo.location, count, glm::value_ptr(value.front()));
+                }
+            }
+            else {
+                if constexpr (std::is_same_v<T, int> ||std::is_same_v<T, float> || std::is_same_v<T, bool>)
+                {
+                    UniformValueTraits<Element>::upload(storedInfo.location, 1, &value);
+                }
+                else {
+                    // GLM vector or matrix.
+                    UniformValueTraits<Element>::upload(storedInfo.location, 1, glm::value_ptr(value));
+                }
+            }
+            storedInfo.storage = value;
+        },
+        uniformValue
+    );
+
+    return true;
+}
+
+bool OpenGLShader::ExamineTexture(const std::string& samplerName, const std::vector<std::shared_ptr<Texture>>& textures)
+{
+    auto it = m_ShaderSamplers.find(samplerName);
+    if(it == m_ShaderSamplers.end())
+    {
+        ADACHI_CORE_ERROR_AT("Shader sampler name {} not found", samplerName);
+        return false;
+    }
+    auto& info = it->second;
+        
+    if(textures.size()!=info.activeArraySize)
+    {
+        ADACHI_CORE_ERROR("Sampler {} expects array of size {}, get {}.",
+            samplerName,
+            info.activeArraySize,
+            textures.size()
+        );
+        return false;
+    }
+
+    for (const auto& texture : textures)
+    {
+        auto openGLTexture = std::static_pointer_cast<OpenGLTexture>(texture);
+        if (openGLTexture->GetTextureTarget() != info.textureTarget)
+        {
+            ADACHI_CORE_ERROR("Sampler {} expects array of size {}, get {}.",
+                samplerName,
+                GLenumToString(info.textureTarget),
+                GLenumToString(openGLTexture->GetTextureTarget())
+            );
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool OpenGLShader::SetTextureUnit(const std::string& samplerName, const std::vector<int32_t>& textureUnits)
+{
+    auto& info = m_ShaderSamplers.at(samplerName);
+    if (info.storage && *info.storage == textureUnits)
+        return false;
+
+    GLCall(glProgramUniform1iv(
+        m_RendererID,
+        info.location,
+        static_cast<GLsizei>(textureUnits.size()),
+        textureUnits.data()));
+
+    info.storage = textureUnits;
+
+    return true;
+}
+
+bool OpenGLShader::ExamineUniformBuffer(const std::string& uniformBlockName, const std::shared_ptr<UniformBuffer>& uniformBuffer)
+{
+    if(!m_UniformBuffers.contains(uniformBlockName))
+    {
+        ADACHI_CORE_ERROR_AT("Uniform block named {} not found in shader.", uniformBlockName);
+        return false;
+    }
+
+    auto& info = m_UniformBuffers.at(uniformBlockName);
+    auto& openGLUniformBuffer = static_cast<OpenGLUniformbuffer&>(*uniformBuffer.get());
+
+    if(static_cast<uint32_t>(info.byteSize) != uniformBuffer->GetSize())
+    {
+        ADACHI_CORE_ERROR(
+            "Uniform block {} has size {}, got buffer of size {}.",
+                uniformBlockName,
+                std::to_string(static_cast<uint32_t>(info.byteSize)),
+                std::to_string(openGLUniformBuffer.GetSize())
+        );
+        return false;
+    }
+
+    for(auto& [index, requiredName]: info.indices)
+    {
+        auto& required = info.elements.at(requiredName);
+        auto [newName, newElementptr] = openGLUniformBuffer.GetNameAndElement(index);
+
+        if(newName != requiredName)
+        {
+            ADACHI_CORE_ERROR_AT(
+                "Error OpenGLShader::ExamineUniformBuffer: Expect uniform block element[{}] of name {}, get name {}.", 
+                index, 
+                requiredName,
+                newName
+            );
+            return false;
+        }
+        
+        if(newElementptr->uniform.Type != required.uniform.Type)
+        {
+            ADACHI_CORE_ERROR_AT(
+                "Expect uniform block element[{}] of name {}, type {}; get type {}",
+                index, 
+                requiredName,
+                ToString(required.uniform.Type),
+                ToString(newElementptr->uniform.Type)
+            );
+            return false;
+        }
+
+        if(newElementptr->uniform.ElementCount != required.uniform.ElementCount)
+        {
+            ADACHI_CORE_ERROR(
+                "Expect uniform block element[{}] of name {}, element count {}; get count {}.",
+                index,
+                requiredName,
+                required.uniform.ElementCount,
+                newElementptr->uniform.ElementCount
+            );
+
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool OpenGLShader::SetUniformBufferBinding(const std::string& uniformBufferName, const GLuint bindingPoint)
+{
+    auto& info = m_UniformBuffers.at(uniformBufferName);
+
+    if(info.bindingPoint == bindingPoint)   // no empty because it is defaulted to 0
+    {
+        return false;
+    }
+
+    GLCall(glUniformBlockBinding(m_RendererID, info.blockIndex, bindingPoint));
+
+    info.bindingPoint = bindingPoint;
+    return true;
 }
 
 void OpenGLShader::PrintUniformBlocks(GLint program)
@@ -497,5 +888,4 @@ void OpenGLShader::PrintShaderUniform(GLuint program, const char* name)
 
     PrintUniform("GPU", name, value);
 }
-
 }

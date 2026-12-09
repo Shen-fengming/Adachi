@@ -2,44 +2,49 @@
 
 #include <memory>
 #include <string>
-#include <utility>
+#include <unordered_map>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "Adachi/Renderer/UniformValue.h"
+#include "Adachi/Scene/Transform.h"
 #include "Material.h"
 #include "Mesh.h"
-#include "glm/fwd.hpp"
 
 namespace Adachi {
 
-class Renderable {
-private:
-    std::string m_Name;
-    std::shared_ptr<MeshAsset> m_MeshAsset;
-    std::shared_ptr<Material> m_MaterialAsset;
+// Carries all the object-owned info you need to
+// Render such thing
 
-    // transform shapes from renderable's space to entity's space
-    glm::mat4 m_Transform = glm::mat4(1.0f);
-    bool m_Visible = true;
+struct RenderablePart {
+    std::shared_ptr<MeshAsset> meshAsset;
+    std::shared_ptr<Material> materialAsset;
+ 
+    Transform transform;
+
+    bool visible = true;
+};
+
+// Carries all the object-owned info you need to
+//  1.Determine whether to render such object
+//  2.Render such thing
+class RenderableInstance
+{
 public:
-    Renderable(const std::string& name, std::shared_ptr<MeshAsset> meshAsset, std::shared_ptr<Material> materialAsset):m_Name(name), m_MeshAsset(std::move(meshAsset)), m_MaterialAsset(std::move(materialAsset))
-    {}
+    // 1.
+    // Which pass should this renderable be drawn
+    std::vector<bool> m_ShouldDraw;
 
-    const bool IsVisible() const{ return m_Visible; }
-    void SetVisible(bool visible) { m_Visible = visible; }
+    // Info for culling
+    // Transform, AABB, etc.
 
-    bool ShouldRenderInPass(PassRenderTechnique technique) const 
-    {
-        return m_MaterialAsset && m_MaterialAsset->HasTechnique(technique);
-    }
 
-    const glm::mat4&                    GetTransform() const {return m_Transform;}
-    const std::shared_ptr<MeshAsset>&   GetMeshAsset() const noexcept { return m_MeshAsset; }
-    Material&                     GetMaterial () const { return *m_MaterialAsset; }
+    // 2.
+    std::shared_ptr<MeshAsset> m_MeshAsset;
+    std::shared_ptr<Material> m_Material;
 
-    static std::shared_ptr<Renderable>CreateRenderable(const std::string& name, std::shared_ptr<MeshAsset> meshAsset, std::shared_ptr<Material> materialAsset)
-    {
-        return std::make_shared<Renderable>(name, std::move(meshAsset), std::move(materialAsset));
-    }
+    // personalized std::vector<std::unordered_map<uniform name, uniform value>> (index is passindex)
+    std::vector<std::unordered_map<std::string, UniformValue>> m_Values;
+
 };
 
 }

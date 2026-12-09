@@ -32,7 +32,7 @@ public:
     template<class T>
     std::unique_ptr<T> CreateScene()
     {
-        auto scene = std::make_unique<T>(*m_ResourceManager, *m_Window);
+        auto scene = std::make_unique<T>(*m_ResourceManager, *m_Pipeline, *m_Window);
         return scene;
     }
 

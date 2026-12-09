@@ -1,84 +1,101 @@
-[23:57:14] [info] APP: Working directory: examples/01-cubes
-[23:57:14] [info] APP: ADACHI_ENABLE_PROFILING: 1
-[23:57:14] [info] ADACHI: Creating window 01-Cubes: 900 * 1600
-[23:57:14] [info] ADACHI: Framebuffer: width: 2940, height 1610
-[23:57:14] [info] ADACHI: OpenGL Info:
-[23:57:14] [info] ADACHI:   Vendor: Apple
-[23:57:14] [info] ADACHI:   Renderer: Apple M2
-[23:57:14] [info] ADACHI:   Version: 4.1 Metal - 90.5
-[23:57:14] [info] ADACHI: Resize: height: 1610, width: 2940
-[23:57:14] [info] ADACHI: VAO 1 Binded
-[23:57:14] [info] ADACHI: VBO 1 Binded
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 3
-[23:57:14] [info] ADACHI:   Offset: 0
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 0
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 4
-[23:57:14] [info] ADACHI:   Offset: 12
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 1
-[23:57:14] [info] ADACHI: VAO 2 Binded
-[23:57:14] [info] ADACHI: VBO 1 Binded
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 3
-[23:57:14] [info] ADACHI:   Offset: 0
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 0
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 4
-[23:57:14] [info] ADACHI:   Offset: 12
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 1
-[23:57:14] [info] ADACHI: VAO 3 Binded
-[23:57:14] [info] ADACHI: VBO 1 Binded
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 3
-[23:57:14] [info] ADACHI:   Offset: 0
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 0
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 4
-[23:57:14] [info] ADACHI:   Offset: 12
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 1
-[23:57:14] [info] ADACHI: VAO 4 Binded
-[23:57:14] [info] ADACHI: VBO 1 Binded
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 3
-[23:57:14] [info] ADACHI:   Offset: 0
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 0
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 4
-[23:57:14] [info] ADACHI:   Offset: 12
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 1
-[23:57:14] [info] ADACHI: VAO 5 Binded
-[23:57:14] [info] ADACHI: VBO 1 Binded
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 3
-[23:57:14] [info] ADACHI:   Offset: 0
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 0
-[23:57:14] [info] ADACHI: Adding new element of vertex buffer layout:
-[23:57:14] [info] ADACHI:   Total Stride: 28
-[23:57:14] [info] ADACHI:   Size: 4
-[23:57:14] [info] ADACHI:   Offset: 12
-[23:57:14] [info] ADACHI:   VertexBufferIndex: 1
-[23:57:14] [info] ADACHI: WindowCache: width:2940,height:1610
-[23:57:14] [info] ADACHI: Viewport: x:0,y:0,width:1,height:1
-[23:57:14] [info] ADACHI: Viewport: x:0,y:0,width:2940,height:1610
-[23:57:14] [info] ADACHI: Topology changed to 0
-[23:57:14] [info] ADACHI: Shader 3 Binded
-[23:57:14] [info] ADACHI: Setting new uniform cache of location: 0
-[23:57:14] [info] ADACHI: VAO 1 Binded
-[23:57:14] [info] ADACHI: IBO 2 Binded
-[23:57:23] [info] ADACHI: Window close event processed
-[23:57:23] [info] ADACHI: Index Buffer destructed
-[23:57:23] [info] ADACHI: Index Buffer destructed
-[23:57:23] [info] ADACHI: Index Buffer destructed
-[23:57:23] [info] ADACHI: Index Buffer destructed
-[23:57:23] [info] ADACHI: Index Buffer destructed
-[23:57:23] [info] ADACHI: Vertex Buffer destructed
+[23:51:30] [info] APP: Working directory: examples/01-cubes
+[23:51:30] [info] APP: ADACHI_ENABLE_PROFILING: 1
+[23:51:30] [info] ADACHI: Creating window 01-Cubes: 900 * 1600
+[23:51:31] [info] ADACHI: Framebuffer: width: 2940, height 1610
+[23:51:31] [info] ADACHI: OpenGL Info:
+[23:51:31] [info] ADACHI:   Vendor: Apple
+[23:51:31] [info] ADACHI:   Renderer: Apple M2
+[23:51:31] [info] ADACHI:   Version: 4.1 Metal - 90.5
+[23:51:31] [info] ADACHI: uniform buffer element [index, name]: 0,projection
+[23:51:31] [info] ADACHI: uniform buffer element [index, name]: 1,view
+[23:51:31] [info] ADACHI: VBO 2 Binded
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 3
+[23:51:31] [info] ADACHI:   Offset: 0
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 0
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 4
+[23:51:31] [info] ADACHI:   Offset: 12
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 1
+[23:51:31] [info] ADACHI: VBO 2 Binded
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 3
+[23:51:31] [info] ADACHI:   Offset: 0
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 0
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 4
+[23:51:31] [info] ADACHI:   Offset: 12
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 1
+[23:51:31] [info] ADACHI: VBO 2 Binded
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 3
+[23:51:31] [info] ADACHI:   Offset: 0
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 0
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 4
+[23:51:31] [info] ADACHI:   Offset: 12
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 1
+[23:51:31] [info] ADACHI: VBO 2 Binded
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 3
+[23:51:31] [info] ADACHI:   Offset: 0
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 0
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 4
+[23:51:31] [info] ADACHI:   Offset: 12
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 1
+[23:51:31] [info] ADACHI: VBO 2 Binded
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 3
+[23:51:31] [info] ADACHI:   Offset: 0
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 0
+[23:51:31] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:51:31] [info] ADACHI:   Total Stride: 28
+[23:51:31] [info] ADACHI:   Size: 4
+[23:51:31] [info] ADACHI:   Offset: 12
+[23:51:31] [info] ADACHI:   VertexBufferIndex: 1
+[23:51:31] [info] APP: To burn: Enabled
+[23:51:35] [info] APP: Topology Changed to: Triangle Strip
+[23:51:35] [info] APP: Topology Changed to: Triangle Strip
+[23:51:35] [info] APP: Topology Changed to: Triangle Strip
+[23:51:35] [info] APP: Topology Changed to: Triangle Strip
+[23:51:35] [info] APP: Entity Triangle Strip enabled
+[23:51:35] [info] APP: To burn: Enabled
+[23:51:35] [info] APP: Topology Changed to: Triangle Strip
+[23:51:36] [info] APP: Topology Changed to: Line List
+[23:51:36] [info] APP: Topology Changed to: Line List
+[23:51:36] [info] APP: Topology Changed to: Line List
+[23:51:36] [info] APP: Entity Line List enabled
+[23:51:36] [info] APP: To burn: Enabled
+[23:51:36] [info] APP: Topology Changed to: Line List
+[23:51:36] [info] APP: Topology Changed to: Line List
+[23:51:40] [info] APP: Topology Changed to: Line Strip
+[23:51:40] [info] APP: Topology Changed to: Line Strip
+[23:51:40] [info] APP: Entity Line Strip enabled
+[23:51:40] [info] APP: To burn: Enabled
+[23:51:40] [info] APP: Topology Changed to: Line Strip
+[23:51:40] [info] APP: Topology Changed to: Line Strip
+[23:51:40] [info] APP: Topology Changed to: Line Strip
+[23:51:42] [info] APP: Topology Changed to: Points
+[23:51:42] [info] APP: Entity Points enabled
+[23:51:42] [info] APP: To burn: Enabled
+[23:51:42] [info] APP: Topology Changed to: Points
+[23:51:42] [info] APP: Topology Changed to: Points
+[23:51:42] [info] APP: Topology Changed to: Points
+[23:51:42] [info] APP: Topology Changed to: Points
+[23:51:45] [info] ADACHI: Window close event processed
+[23:51:45] [info] ADACHI: Index Buffer destructed
+[23:51:45] [info] ADACHI: Index Buffer destructed
+[23:51:45] [info] ADACHI: Index Buffer destructed
+[23:51:45] [info] ADACHI: Index Buffer destructed
+[23:51:45] [info] ADACHI: Index Buffer destructed
+[23:51:45] [info] ADACHI: Vertex Buffer destructed

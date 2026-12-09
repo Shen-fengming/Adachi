@@ -1,30 +1,133 @@
-[20:41:39] [info] APP: Working directory: examples/02-modelloader
-[20:41:39] [info] APP: ADACHI_ENABLE_PROFILING: 1
-[20:41:39] [info] ADACHI: Creating window 02-ModelLoader: 900 * 1600
-[20:41:39] [info] ADACHI: Framebuffer: width: 2940, height 1610
-[20:41:39] [info] ADACHI: OpenGL Info:
-[20:41:39] [info] ADACHI:   Vendor: Apple
-[20:41:39] [info] ADACHI:   Renderer: Apple M2
-[20:41:39] [info] ADACHI:   Version: 4.1 Metal - 90.5
-[20:41:39] [info] ADACHI: Resize: height: 1610, width: 2940
-[20:41:40] [info] ADACHI: VBO 1 Binded
-[20:41:40] [info] ADACHI: Adding new element of vertex buffer layout:
-[20:41:40] [info] ADACHI:   Total Stride: 24
-[20:41:40] [info] ADACHI:   Size: 3
-[20:41:40] [info] ADACHI:   Offset: 0
-[20:41:40] [info] ADACHI:   VertexBufferIndex: 0
-[20:41:40] [info] ADACHI: Adding new element of vertex buffer layout:
-[20:41:40] [info] ADACHI:   Total Stride: 24
-[20:41:40] [info] ADACHI:   Size: 3
-[20:41:40] [info] ADACHI:   Offset: 12
-[20:41:40] [info] ADACHI:   VertexBufferIndex: 1
-[20:41:40] [info] ADACHI: WindowCache: width:2940,height:1610
-[20:41:40] [info] ADACHI: Viewport: x:0,y:0,width:1,height:1
-[20:41:40] [info] ADACHI: Viewport: x:0,y:0,width:2940,height:1610
-[20:41:40] [info] ADACHI: Topology changed to 0
-[20:41:40] [info] ADACHI: Shader 3 Binded
-[20:41:40] [info] ADACHI: Setting new uniform cache of location: 4
-[20:41:40] [info] ADACHI: Setting new uniform cache of location: 0
-[20:42:04] [info] ADACHI: Window close event processed
-[20:42:04] [info] ADACHI: Index Buffer destructed
-[20:42:04] [info] ADACHI: Vertex Buffer destructed
+[23:09:35] [info] APP: Working directory: examples/02-modelloader
+[23:09:35] [info] APP: ADACHI_ENABLE_PROFILING: 1
+[23:09:35] [info] ADACHI: Creating window 02-ModelLoader: 900 * 1600
+[23:09:36] [info] ADACHI: Framebuffer: width: 2940, height 1610
+[23:09:36] [info] ADACHI: OpenGL Info:
+[23:09:36] [info] ADACHI:   Vendor: Apple
+[23:09:36] [info] ADACHI:   Renderer: Apple M2
+[23:09:36] [info] ADACHI:   Version: 4.1 Metal - 90.5
+[23:09:36] [info] ADACHI: uniform buffer element [index, name]: 0,projection
+[23:09:36] [info] ADACHI: uniform buffer element [index, name]: 1,view
+[23:09:36] [info] ADACHI: uniform buffer element [index, name]: 0,u_LightDirection
+[23:09:36] [warning] ADACHI: No FBX unit metadata found, assume 100 centimeters per file unit
+[23:09:36] [info] ADACHI: VBO 3 Binded
+[23:09:36] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:09:36] [info] ADACHI:   Total Stride: 24
+[23:09:36] [info] ADACHI:   Size: 3
+[23:09:36] [info] ADACHI:   Offset: 0
+[23:09:36] [info] ADACHI:   VertexBufferIndex: 0
+[23:09:36] [info] ADACHI: Adding new element of vertex buffer layout:
+[23:09:36] [info] ADACHI:   Total Stride: 24
+[23:09:36] [info] ADACHI:   Size: 3
+[23:09:36] [info] ADACHI:   Offset: 12
+[23:09:36] [info] ADACHI:   VertexBufferIndex: 1
+[23:09:36] [info] APP: To burn: Enabled
+[23:09:37] [info] APP: To burn: transform changed
+[23:09:40] [info] APP: To burn: transform changed
+[23:09:40] [info] APP: To burn: transform changed
+[23:09:40] [info] APP: To burn: transform changed
+[23:09:40] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:41] [info] APP: To burn: transform changed
+[23:09:42] [info] APP: To burn: transform changed
+[23:09:42] [info] APP: To burn: transform changed
+[23:09:42] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:43] [info] APP: To burn: transform changed
+[23:09:44] [info] APP: To burn: transform changed
+[23:09:44] [info] APP: To burn: transform changed
+[23:09:44] [info] APP: To burn: transform changed
+[23:09:45] [info] APP: To burn: transform changed
+[23:09:45] [info] APP: To burn: transform changed
+[23:09:46] [info] APP: To burn: transform changed
+[23:09:46] [info] APP: To burn: transform changed
+[23:09:46] [info] APP: To burn: transform changed
+[23:09:47] [info] APP: To burn: transform changed
+[23:09:47] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:53] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:54] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:55] [info] APP: To burn: transform changed
+[23:09:56] [info] APP: To burn: transform changed
+[23:09:56] [info] APP: To burn: transform changed
+[23:09:56] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:57] [info] APP: To burn: transform changed
+[23:09:58] [info] APP: To burn: transform changed
+[23:09:58] [info] APP: To burn: transform changed
+[23:09:58] [info] APP: To burn: transform changed
+[23:09:58] [info] APP: To burn: transform changed
+[23:10:06] [info] ADACHI: Window close event processed
+[23:10:06] [info] ADACHI: Index Buffer destructed
+[23:10:06] [info] ADACHI: Vertex Buffer destructed

@@ -11,68 +11,26 @@ public:
         m_Scene = CreateScene<GrassScene>();
         m_Scene->OnAttach();
 
-        std::shared_ptr<Adachi::Framebuffer> m_Framebuffer = Adachi::Framebuffer::CreateDefault();
+        auto fb = Adachi::Framebuffer::CreateDefault(m_Window->GetFramebufferSize().first, m_Window->GetFramebufferSize().second,Adachi::DepthSetting{});
 
-        auto UniformbufferLayout_0 = Adachi::UniformBufferLayout
-        (
+        Adachi::RenderPassDesc rpd {
+            .name = "Geometry",
+            .framebuffer = std::move(fb),
+            .depthSetting = 
             {
-                {"projection", 	Adachi::UniformBufferDataType::Mat4},
-                {"view",		Adachi::UniformBufferDataType::Mat4}
+                true,
+                true,
+                Adachi::CompareOperation::Less
+            },
+            .colorSetting = 
+            {
+                true,
+                true,
+                true,
+                true
             }
-        );
-        std::unique_ptr<Adachi::UniformBuffer> m_Uniformbuffer_view_0 = Adachi::UniformBuffer::Create(UniformbufferLayout_0, 0);
-        m_Pipeline->AddUniformBuffer("Matrices", std::move(m_Uniformbuffer_view_0));
-
-        auto UniformbufferLayout_1 = Adachi::UniformBufferLayout
-        (
-            {
-                //{"u_Color", 	Adachi::UniformBufferDataType::Float3},
-                {"u_LightDirection",		Adachi::UniformBufferDataType::Float3}
-            }
-        );
-        std::unique_ptr<Adachi::UniformBuffer> m_Uniformbuffer_view_1 = Adachi::UniformBuffer::Create(UniformbufferLayout_1, 1);
-        m_Pipeline->AddUniformBuffer("Light", std::move(m_Uniformbuffer_view_1));
-
-        Adachi::RenderPass renderPass {
-            .Description = {
-                .Name = "CubeGeometry",
-
-                .Technique = Adachi::PassRenderTechnique::Geometry,
-
-                .Viewport = { 0.0f, 0.0f, 1.0f, 1.0f },
-
-                .Framebuffer = std::move(m_Framebuffer),
-
-                .ColorAttachments = {
-                    {
-                        .loadOperation = Adachi::LoadOperation::Clear,
-                        .clearColor = { 0.05f, 0.05f, 0.08f, 1.0f }
-                    }
-                }
-            },
-
-            .Prepare = [](Adachi::RenderEncoder& renderEncoder, const Adachi::Scene& scene)
-            {
-                renderEncoder.SetUniformBuffer("Matrices", "projection", scene.GetProjectionMat());
-                renderEncoder.SetUniformBuffer("Matrices", "view", scene.GetViewMat());
-
-                renderEncoder.SetUniformBuffer("Light", "u_LightDirection", glm::vec3(-0.5f, -1.0f, -0.3f ));
-            },
-
-            .Accepts = [](const Adachi::Renderable& renderable)
-            {
-                return renderable.IsVisible()&&renderable.ShouldRenderInPass(Adachi::PassRenderTechnique::Geometry);
-            },
-
-            .Draw = [](Adachi::RenderEncoder& renderEncoder, const Adachi::Renderable& renderable, const glm::mat4& transform, const Adachi::Scene& scene)
-            {
-                renderEncoder.BindMaterialOf(renderable);
-                renderEncoder.SetShaderUniform(renderable, "u_Model", transform);
-                renderEncoder.Draw(renderable);
-            },
         };
-
-        m_Pipeline->AddPass(std::move(renderPass));
+        m_Pipeline->AddPass(std::move(rpd));
     };
     ~GrassApp(){
         m_Scene->OnDetach();

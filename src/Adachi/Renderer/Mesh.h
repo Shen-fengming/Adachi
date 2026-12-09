@@ -17,17 +17,17 @@ public:
 
     }
 
-    VertexArray& GetVertexArray() const
+    const std::shared_ptr<VertexArray>& GetVertexArray() const
     {
-        return *m_VertexArrayObject;
+        return m_VertexArrayObject;
     }
 
-    IndexBuffer& GetIndexBuffer() const
+    const std::shared_ptr<IndexBuffer>& GetIndexBuffer() const
     {
-        return *m_IndexBufferObject;
+        return m_IndexBufferObject;
     } 
 
-    static std::unique_ptr<Mesh> Create(const std::string& name, std::shared_ptr<VertexArray> vertexArray, std::shared_ptr<IndexBuffer> indexBuffer)
+    static std::unique_ptr<Mesh> Create(const std::string& name, std::shared_ptr<VertexArray> vertexArray, std::shared_ptr<IndexBuffer> indexBuffer = nullptr)
     {
         return std::make_unique<Mesh>(name, std::move(vertexArray), std::move(indexBuffer));
     }

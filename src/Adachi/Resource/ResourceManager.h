@@ -8,7 +8,7 @@
 #include "Adachi/Renderer/Texture.h"
 #include "WeakResourceCache.h"
 #include "ResourceLoader.h"
-#include "ShaderResource.h"
+#include "ResourceKey.h"
 
 
 
@@ -30,7 +30,7 @@ public:
 
     ResourceManager(Config config): m_ResourcePath(std::move(config.ResourcePath)){}
 
-    std::shared_ptr<Shader> FetchShader(const std::string& vsPath, const std::string& fsPath);
+    std::shared_ptr<Shader> FetchShader(const std::string& vsPath, const std::string& fsPath, const std::string& tescPath = "", const std::string tesePath = "");
 
     // The result of loading a model should be a set of outcome: meshes, materials, etc
     // Should material be immutable?
@@ -54,7 +54,8 @@ private:
 
     WeakResourceCache<
         Texture, 
-        std::string
+        TextureKey,
+        TextureKeyHash
     > m_TextureCache;
 
     ResourceLoader m_ResourceLoader;

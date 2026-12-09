@@ -1,9 +1,12 @@
 #pragma once
 
+#include <initializer_list>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <glm/glm.hpp>
 
+#include "Adachi/Renderer/UniformBuffer.h"
 #include "RenderEnums.h"
 #include "Buffer.h"
 #include "UniformValue.h"
@@ -13,50 +16,73 @@
 
 namespace Adachi{
 
-struct MaterialDescCurrentPass
+struct MaterialForPass
 {
     std::shared_ptr<Shader> Shader;
-    std::unordered_map<std::string, ShaderUniformType> ShaderUniformTypes;
-    std::unordered_map<std::string, UniformValue> ShaderUniformValues;
-    std::unordered_map<std::string, std::shared_ptr<Texture>> Textures;
 
-    PrimitiveTopology Topology;
-    DepthSetting DepthSetup;
-    ColorSetting ColorSetting;
-    AlphaSetting AlphaSetting;
+    struct SamplerInfo{
+        std::vector<std::shared_ptr<Texture>> Textures;
+        std::vector<int32_t> TextureUnits;
+
+        SamplerInfo(std::initializer_list<std::shared_ptr<Texture>> textures)
+        : Textures(textures)
+        {
+            TextureUnits.reserve(Textures.size());
+
+            for (const auto& texture : Textures)
+                TextureUnits.push_back(texture->GetTextureUnit());
+        }
+    };
+    std::unordered_map<std::string, SamplerInfo> TexturesGroup;
+
+    std::unordered_map<std::string, UniformElement> ShaderUniformGroup;
+
+    struct UniformBlockInfo{
+        std::shared_ptr<UniformBuffer> Buffer;
+        int32_t BindingPoint;
+
+        UniformBlockInfo(std::shared_ptr<UniformBuffer> uniformBuffer)
+        : Buffer(uniformBuffer),BindingPoint(uniformBuffer->GetBindingPoint())
+        {}
+    };
+    std::unordered_map<std::string, UniformBlockInfo> UniformBufferGroup;
 };
 
-class Material{
-public:
-    Material(const std::string& name): m_Name(name){}
+// Material Check result
 
-    void AddShader(
-        PassRenderTechnique technique,
-        PrimitiveTopology topology,
-        DepthSetting depthsetting,
-        ColorSetting colorsetting,
-        AlphaSetting alphasetting,
-        std::shared_ptr<Shader> shader,
-        std::unordered_map<std::string, ShaderUniformType> uniformtypes,
-        std::unordered_map<std::string, UniformValue> uniformvalues = {},
-        std::unordered_map<std::string, std::shared_ptr<Texture>> textures = {}
+struct Material{
+    Material(const std::string& name): m_Name(name), m_Id(GenerateMaterialId()){}
+
+    void AddMaterialForPass(
+        size_t passIndex,
+        std::shared_ptr<Shader> shader, 
+        std::unordered_map<std::string, UniformElement> shaderUniformValueGroup,
+        std::unordered_map<std::string, MaterialForPass::SamplerInfo> texturesGroup,
+        std::unordered_map<std::string, MaterialForPass::UniformBlockInfo> uniformBufferGroup
     );
 
-    bool HasTechnique(PassRenderTechnique technique) const noexcept;
-    Shader& GetShader(PassRenderTechnique technique) const;
-    MaterialDescCurrentPass& GetCurrentPassDesc(PassRenderTechnique technique);
-    const PrimitiveTopology& GetCurrentTopology(PassRenderTechnique technique) const;
+    uint64_t GetID() const {return m_Id;}
+    
+    // Modify
+    void SetUniformValue(size_t passIndex, const std::string& uniformName, const UniformValue& uniformValue);
+    // SetTexture
+    // SetUniformBuffer
 
-    void SetUniformValue(PassRenderTechnique technique, const std::string& uniformName, const UniformValue& uniformValue);
-    void SetColorWrite(bool red, bool green, bool blue, bool alpha);
+    // To abondon
+    Shader& GetShader(PassName technique) const;
+    const MaterialForPass& GetCurrentPassMaterial(PassName technique) const;
+    const PrimitiveTopology& GetCurrentTopology(PassName technique) const;
 
-private:
+    uint64_t GenerateMaterialId()
+    {
+        static std::atomic<uint64_t> next{1}; // 0 means invalid
+        return next.fetch_add(1, std::memory_order_relaxed);
+    }
+
     std::string m_Name;
-    std::unordered_map<PassRenderTechnique, MaterialDescCurrentPass> m_TechniqueShaderMap;
+    std::unordered_map<uint32_t, MaterialForPass> m_MaterialForPass;
 
-
-    // Cache: the state of current shader
-
+    uint64_t m_Id;
 };
 
 }

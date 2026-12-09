@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <glm/glm.hpp>
 #include <string>
 #include <ranges>
@@ -7,6 +8,7 @@
 #include "Adachi/Diagnostics/Log.h"
 #include "Adachi/Event/Event.h"
 #include "Adachi/Renderer/Renderable.h"
+#include "Adachi/Renderer/RenderPipeline.h"
 #include "Adachi/Scene/Camera.h"
 #include "Adachi/Scene/Entity.h"
 #include "Adachi/Core/Window.h"
@@ -20,13 +22,13 @@ struct ViewData {
 };
 
 struct RenderItem {
-  const Adachi::Renderable &Renderable;
+  const Adachi::RenderablePart &Renderable;
   glm::mat4 Transform;
 };
 
 class Scene {
 public:
-  Scene(const std::string &name, ResourceManager& resourceManager, Window& window) : m_Name(name), m_ResourceManager(resourceManager), m_window(window){}
+  Scene(const std::string &name, ResourceManager& manager, RenderPipeline& pipeline, Window& window) : m_Name(name), m_ResourceManager(manager), m_RenderPipeline(pipeline), m_window(window){}
   virtual ~Scene() = default;
 
   virtual void OnAttach();
@@ -40,27 +42,14 @@ public:
   const glm::mat4 GetViewMat() const{return m_Camera.GetViewMatrix();}
   const glm::mat4 GetProjectionMat() const{return m_Camera.GetProjectionMatrix();}
 
-  auto GetRenderables() const
-  {
-    return m_Entities
-        | std::views::values
-        | std::views::filter([](const auto& entity)
-        {
-            return entity && entity->GetRenderable();
-        })
-        | std::views::transform([](const auto& entity)
-        {
-            const auto& renderable = *entity->GetRenderable();
-
-            return RenderItem{
-                .Renderable = renderable,
-                .Transform =
-                    entity->GetTransform() * renderable.GetTransform()
-            };
-        });
-  }
+  auto GetRenderables() const;
 
   std::weak_ptr<Entity> GetEntity(const std::string& name) const;
+
+  // UpdateRenderableInstances
+  std::vector<RenderableInstance>& GetRenderableInstances() noexcept{return m_RenderableInstances;}
+
+  RenderScene m_RenderScene;
 protected:
   Camera& GetCamera(){return m_Camera;}
 
@@ -73,6 +62,11 @@ protected:
   // std::list<Light>
 
   ResourceManager& m_ResourceManager;
+  RenderPipeline& m_RenderPipeline;
+
+  // Resources for drawing
+  std::vector<RenderableInstance> m_RenderableInstances;
+  // Window info
 
 private:
   Window& m_window;

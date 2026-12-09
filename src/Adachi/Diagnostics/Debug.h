@@ -26,15 +26,12 @@
         }                                                           \
     } while (false)
 
-// #define ADACHI_APP_ASSERT(condition, message)             \
-//     do                                              \
-//     {                                               \
-//         if (!(condition))                           \
-//         {                                           \
-//             ADACHI_APP_ERROR("Assertion failed: {} {}, {}", message, __FILE__, __LINE__); \
-//             ADACHI_DEBUGBREAK();                    \
-//         }                                           \
-//     } while (false)
+#define ADACHI_CORE_ERROR_AT(format, ...)                          \
+    ADACHI_CORE_ERROR(                                              \
+        "Error [{}:{}]: " format                                    \
+        , __FILE__, __LINE__                                        \
+        __VA_OPT__(,) __VA_ARGS__                                   \
+    );
 
 #if defined(_MSC_VER)
     #define ADACHI_DEBUGBREAK() __debugbreak()

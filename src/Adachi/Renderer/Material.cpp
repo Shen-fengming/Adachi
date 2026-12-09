@@ -1,107 +1,117 @@
 #include "Material.h"
 #include "Adachi/Diagnostics/Debug.h"
+#include "Adachi/Diagnostics/Log.h"
+#include "Adachi/Renderer/RenderEnums.h"
+#include "Adachi/Renderer/UniformValue.h"
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace Adachi
 {
-void Material::AddShader(
-    PassRenderTechnique technique,
-    PrimitiveTopology topology,
-    DepthSetting depthsetting,
-    ColorSetting colorsetting,
-    AlphaSetting alphasetting,
-    std::shared_ptr<Shader> shader,
-    std::unordered_map<std::string, ShaderUniformType> uniformtypes,
-    std::unordered_map<std::string, UniformValue> uniformvalues,
-    std::unordered_map<std::string, std::shared_ptr<Texture>> textures
+void Material::AddMaterialForPass(
+    size_t passIndex,
+    std::shared_ptr<Shader> shader, 
+    std::unordered_map<std::string, UniformElement> shaderUniformGroup,
+    std::unordered_map<std::string, MaterialForPass::SamplerInfo> texturesGroup,
+    std::unordered_map<std::string, MaterialForPass::UniformBlockInfo> uniformBufferGroup
 )
 {
-    auto [iterator, inserted] = m_TechniqueShaderMap.try_emplace(
-        technique,
-        MaterialDescCurrentPass{
-            std::move(shader),
-            std::move(uniformtypes),
-            std::move(uniformvalues),
-            std::move(textures),
-            topology,
-            depthsetting,
-            colorsetting,
-            alphasetting
-        }
-    );
+    size_t index = m_MaterialForPass.size();
 
-    ADACHI_CORE_ASSERT(
-        inserted, 
-        "Material {} already has setup used for technique {}", 
-        m_Name, 
-        static_cast<std::underlying_type_t<PassRenderTechnique>>(technique)
-    );
-}
-
-bool Material::HasTechnique(PassRenderTechnique technique) const noexcept
-{
-    return m_TechniqueShaderMap.contains(technique);
-}
-
-Shader& Material::GetShader(PassRenderTechnique technique) const
-{
-    return *m_TechniqueShaderMap.at(technique).Shader;
-}
-
-MaterialDescCurrentPass& Material::GetCurrentPassDesc(PassRenderTechnique technique)
-{
-    return m_TechniqueShaderMap.at(technique);
-}
-
-const PrimitiveTopology& Material::GetCurrentTopology(PassRenderTechnique technique) const
-{
-    return m_TechniqueShaderMap.at(technique).Topology;
-}
-
-void Material::SetUniformValue(PassRenderTechnique technique, const std::string& uniformName, const UniformValue& uniformValue)
-{
-    auto typeBuffer = GetCurrentPassDesc(technique).ShaderUniformTypes;
-    auto typeIt = typeBuffer.find(uniformName);
-
-    if (typeIt == typeBuffer.end())
+    for(auto& [name, uniform]: shaderUniformGroup)
     {
-        ADACHI_CORE_INFO("Uniform {} not found", uniformName);
+        auto result = shader->ExamineUniformValue(name, uniform.Value);
+
+        if(!result)
+        {
+            ADACHI_CORE_ERROR_AT("Material {}, Pass {}'s shader uniform examine failed.", m_Name, index);
+            return;
+        }
+    }
+
+    for(auto& [name, textures]: texturesGroup)
+    {
+        auto result = shader->ExamineTexture(name, textures.Textures);
+
+        if(!result)
+        {
+            ADACHI_CORE_ERROR_AT("Material {}, Pass {}'s texture examine failed.", m_Name, index);
+            return;
+        }
+    }
+
+    for(auto& [name, uniformBuffer]: uniformBufferGroup)
+    {
+        auto result = shader->ExamineUniformBuffer(name, uniformBuffer.Buffer);
+
+        if(!result)
+        {
+            ADACHI_CORE_ERROR_AT("Material {}, Pass {}'s uniform buffer examine failed.", m_Name, index);
+            return;
+        }
+    }
+    // All good, save to cache
+
+    MaterialForPass mat;
+    mat.Shader = std::move(shader);
+    mat.ShaderUniformGroup = std::move(shaderUniformGroup);
+    mat.TexturesGroup = std::move(texturesGroup);
+    mat.UniformBufferGroup = std::move(uniformBufferGroup);
+
+    m_MaterialForPass.insert_or_assign(passIndex, std::move(mat));
+}
+
+void Material::SetUniformValue(size_t passIndex, const std::string& uniformName, const UniformValue& uniformValue)
+{
+    auto it = m_MaterialForPass.find(passIndex);
+    if(it == m_MaterialForPass.end())
+    {
+        ADACHI_CORE_ERROR_AT("Pass {} not found in material {}",
+            passIndex,
+            m_Name
+        );
+        return;
+    }
+    auto& pass = it->second;
+
+    auto it2 = pass.ShaderUniformGroup.find(uniformName);
+    if(it2 == pass.ShaderUniformGroup.end())
+    {
+        ADACHI_CORE_ERROR_AT("Shader uniform named {} not found in pass {}",
+            uniformName,
+            passIndex
+        );
+    }
+    auto& oldElement = it2->second;
+    UniformElement newElement{uniformValue};
+
+    if(newElement.ElementCount != oldElement.ElementCount)
+    {
+        ADACHI_CORE_ERROR_AT("Material {}, pass {}, uniform name {}: Element count expect {}, get {}.",
+            m_Name,
+            passIndex,
+            uniformName,
+            oldElement.ElementCount,
+            newElement.ElementCount
+        );
         return;
     }
 
-    // size of uniformValue and the uniform type stored in material match
-    std::visit(
-        [&](const auto& value)
-        {
-            auto requiredSize = ShaderDataTypeSize(typeIt->second);
-            auto receivedSize = sizeof(std::remove_cvref_t<decltype(value)>);
-
-            if(requiredSize != receivedSize)
-            {
-                ADACHI_CORE_INFO(
-                    "Value size does not match: Shader uniform {} requires size {}, receives size {}.",
-                    uniformName,
-                    requiredSize,
-                    receivedSize
-                );
-            }
-        },
-        uniformValue
-    );
-
-    auto& valueBuffer = GetCurrentPassDesc(technique).ShaderUniformValues;
-    PrintUniform("new material color", "u_Color", uniformValue);
-    valueBuffer.insert_or_assign(uniformName, uniformValue);
-}
-
-void Material::SetColorWrite(bool red, bool green, bool blue, bool alpha)
-{
-    for (auto& [name, desc] : m_TechniqueShaderMap)
+    if(newElement.Type != oldElement.Type)
     {
-        desc.ColorSetting.red = red;
-        desc.ColorSetting.green = green;
-        desc.ColorSetting.blue = blue;
-        desc.ColorSetting.alpha = alpha;
+        ADACHI_CORE_ERROR("Material {}, pass {}, uniform name {}: Type expect {}, get {}.",
+            m_Name,
+            passIndex,
+            uniformName,
+            ToString(oldElement.Type),
+            ToString(newElement.Type)
+        );
+        return;
     }
+
+    oldElement = newElement;
 }
 
 }

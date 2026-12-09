@@ -2,7 +2,8 @@
 
 #include <memory>
 
-#include "Adachi/Renderer/Buffer.h"
+#include "Buffer.h"
+#include "RenderEnums.h"
 
 namespace Adachi{
 class VertexArray{
@@ -13,7 +14,7 @@ public:
     virtual void Unbind() const = 0;
 
     virtual void AddVertexBuffer(std::shared_ptr<VertexBuffer> vertexBuffer) = 0;     //Can add multiple 
-    //virtual void SetIndexBuffer(std::shared_ptr<IndexBuffer> indexBuffer) = 0;      //Can set only one
+    virtual void SetPatch(TerrainMeshDesc desc) = 0;
 
     static std::shared_ptr<VertexArray> Create();
 };

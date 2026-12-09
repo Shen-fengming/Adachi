@@ -5,11 +5,15 @@
 #include "Adachi/Diagnostics/Profiler.h"
 #include "OpenGLBuffer.h"
 #include "Adachi/Diagnostics/Profiler.h"
+#include "Adachi/Renderer/Buffer.h"
+#include "Adachi/Renderer/RenderEnums.h"
 #include "OpenGLDebug.h"
 
 namespace Adachi {
 #pragma region VertexBuffer
-OpenGLVertexBuffer::OpenGLVertexBuffer(const void* data, uint32_t size, BufferLayout bufferlayout){
+OpenGLVertexBuffer::OpenGLVertexBuffer(const void* data, uint32_t size, BufferLayout bufferlayout, PrimitiveTopology topology)
+    : VertexBuffer(bufferlayout, topology)
+{
     ADACHI_PROFILE_FUNCTION();
 
     GLCall(glGenBuffers(1, &m_RendererID));
@@ -42,7 +46,9 @@ void OpenGLVertexBuffer::OpenGLVertexBuffer::Unbind() const{
 #pragma endregion
 
 #pragma region IndexBuffer
-OpenGLIndexBuffer::OpenGLIndexBuffer(const void* data, uint32_t count, IndexType indextype):m_Count(count), m_IndexType(indextype){
+OpenGLIndexBuffer::OpenGLIndexBuffer(const void* data, uint32_t count, IndexType indextype, PrimitiveTopology topology)
+    : IndexBuffer(count, indextype, topology)
+{
     GLCall(glGenBuffers(1, &m_RendererID));
     GLCall(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_RendererID));
 

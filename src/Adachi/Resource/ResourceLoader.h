@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Adachi/Renderer/Buffer.h"
+#include "Adachi/Renderer/Texture.h"
 #include <string>
 #include <filesystem>
 
@@ -74,7 +75,7 @@ class ResourceLoader
 public:
     std::string LoadString(const std::filesystem::path& path);
     ModelLoadOutput LoadModel(const std::filesystem::path& path, const ModelPart& modelPart);
-    ImageData LoadTexture(const std::filesystem::path& path);
+    ImageData LoadTexture(const std::filesystem::path& path, TextureFormat format);
 
 private:
     void DumpNode(const aiScene& scene, const aiNode& node, std::ostream& output, std::size_t depth);

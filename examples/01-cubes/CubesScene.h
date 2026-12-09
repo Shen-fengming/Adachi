@@ -1,18 +1,13 @@
-// --Static stuff--
-// Shader source
-// Point source
-
 #pragma once
 
 #include "Adachi/Resource/ResourceManager.h"
 #include "Adachi/Scene/Scene.h"
 
 #include "Adachi/Event/Event.h"
-#include "Adachi/Renderer/RenderEnums.h"
 
 class CubeScene: public Adachi::Scene{
 public:
-    CubeScene(Adachi::ResourceManager& resourceManager, Adachi::Window& window);
+    CubeScene(Adachi::ResourceManager& resourceManager, Adachi::RenderPipeline& pipeline, Adachi::Window& window);
 
     void OnAttach() override;
     void OnDetach() override;
@@ -20,12 +15,7 @@ public:
     void OnUpdate(float time) override;
 
 private:
-// temp that should be managed by a ResourceManager in future
-// Now they are just arguments to initialize Meshes&Materials
-// After successfully setting Mesh&Materials, the shared_ptr should reset
-    std::vector<std::shared_ptr<Adachi::Material>> m_Materials;
-private:
-    Adachi::PrimitiveTopology m_currentTopology = Adachi::PrimitiveTopology::TriangleList;
+    std::string m_currentTopology = "Triangle List";
     bool m_topologyChanged = false;
     int selectedIndex = 0;
 

@@ -49,12 +49,33 @@ static GLint ToGL(TextureFormat format)
     ADACHI_CORE_ASSERT(false, "Unknown texture format");
 }
 
+static GLenum ToGLPixelFormat(TextureFormat format)
+{
+    switch (format)
+    {
+        case TextureFormat::R8:
+            return GL_RED;
+
+        case TextureFormat::RGB8:
+        case TextureFormat::SRGB8:
+            return GL_RGB;
+
+        case TextureFormat::RGBA8:
+        case TextureFormat::SRGBA8:
+            return GL_RGBA;
+
+        default:
+            ADACHI_CORE_ASSERT(false, "Unsupported texture format");
+    }
+}
+
 OpenGLTexture::OpenGLTexture(const ImageData& image, TextureSemantic semantic, TextureDesc desc):
 m_TextureUnit(static_cast<uint32_t>(semantic))
 {
     glGenTextures(1, &m_RendererID);
     glBindTexture(GL_TEXTURE_2D, m_RendererID);
 
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // we have make sure that the input image is tightly packed
     glTexImage2D(
         GL_TEXTURE_2D,
         0,
@@ -62,7 +83,7 @@ m_TextureUnit(static_cast<uint32_t>(semantic))
         image.width,
         image.height,
         0,
-        GL_RGBA,                 // CPU data layout: always RGBA
+        ToGLPixelFormat(desc.format),                 // CPU data layout: always RGBA
         GL_UNSIGNED_BYTE,
         image.pixels.data()
     );
@@ -91,13 +112,13 @@ OpenGLTexture::~OpenGLTexture()
     GLCall(glDeleteTextures(1, &m_RendererID));
 }
 
-void OpenGLTexture::Bind()
+void OpenGLTexture::Bind() const
 {
     GLCall(glActiveTexture(GL_TEXTURE0 + m_TextureUnit));
     GLCall(glBindTexture(GL_TEXTURE_2D, m_RendererID));
 }
 
-void OpenGLTexture::UnBind()
+void OpenGLTexture::UnBind() const
 {
     GLCall(glActiveTexture(GL_TEXTURE0 + m_TextureUnit));
     GLCall(glBindTexture(GL_TEXTURE_2D, 0));

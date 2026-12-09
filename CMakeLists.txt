@@ -128,10 +128,12 @@ target_sources(Adachi PRIVATE
     src/Adachi/Diagnostics/Log.cpp
     src/Adachi/Resource/ResourceManager.cpp
     src/Adachi/Resource/ResourceLoader.cpp
+    src/Adachi/Resource/MeshBuilders.cpp
     src/Adachi/Renderer/RenderPipeline.cpp
     src/Adachi/Renderer/Material.cpp
     src/Adachi/Scene/Scene.cpp
     src/Adachi/Scene/Entity.cpp
+    src/Adachi/Scene/Render/RenderScene.cpp
 )
 target_include_directories(Adachi PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -161,6 +163,8 @@ if(ADACHI_PLATFORM STREQUAL "MacOS_Desktop")
         src/Platform/OpenGL/OpenGLVertexArray.cpp
         src/Platform/OpenGL/OpenGLShader.cpp
         src/Platform/OpenGL/OpenGLTexture.cpp
+        src/Platform/OpenGL/OpenGLUniformBuffer.cpp
+        src/Platform/OpenGL/OpenGLFramebuffer.cpp
         src/Platform/GLFW/GLFWCreatedWindow.cpp
         src/Platform/Factory_MacOS_Desktop.cpp
     )

@@ -19,8 +19,27 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
 
-
 namespace Adachi{
+
+static int TextureFormat_to_STBIreqcomp(TextureFormat format)
+{
+    switch (format)
+    {
+        case TextureFormat::R8:
+            return STBI_grey;
+
+        case TextureFormat::RGB8:
+        case TextureFormat::SRGB8:
+            return STBI_rgb;
+
+        case TextureFormat::RGBA8:
+        case TextureFormat::SRGBA8:
+            return STBI_rgb_alpha;
+
+        default:
+            ADACHI_CORE_ERROR("Unsupported texture format");
+    }
+}
 
 std::string ResourceLoader::LoadString(const std::filesystem::path& path)
 {
@@ -154,6 +173,7 @@ ModelOutputForMesh ResourceLoader::ProcessMesh(const aiMesh& mesh, const aiMatri
             "a_TexCoord",
             ShaderUniformType::Float2
         );
+        dataNum += 2;
     }
     BufferLayout bufferLayout{std::move(elements)};
 
@@ -184,7 +204,7 @@ ModelOutputForMesh ResourceLoader::ProcessMesh(const aiMesh& mesh, const aiMatri
             vertexData.push_back(normal.y);
             vertexData.push_back(normal.z);
         }
-        if(hasNormals)
+        if(hasTextureCoordinates)
         {
             const aiVector3D& uv = mesh.mTextureCoords[0][i];
 
@@ -253,7 +273,7 @@ ModelLoadOutput ResourceLoader::LoadModel(const std::filesystem::path& path, con
     float importScale = 0.01f;
     if (imported->mMetaData)
     {
-        float unitScaleFactor = 1.0f;
+        float unitScaleFactor = 100.0f;
         if (imported->mMetaData->Get("UnitScaleFactor", unitScaleFactor))
         {
             ADACHI_CORE_INFO(
@@ -263,7 +283,7 @@ ModelLoadOutput ResourceLoader::LoadModel(const std::filesystem::path& path, con
         }
         else
         {
-            ADACHI_CORE_WARN("No FBX unit metadata found, assume 1 centimeters per file unit");
+            ADACHI_CORE_WARN("No FBX unit metadata found, assume 100 centimeters per file unit");
         }
         importScale *= unitScaleFactor;
     }
@@ -311,28 +331,40 @@ ModelLoadOutput ResourceLoader::LoadModel(const std::filesystem::path& path, con
     return result;
 }
 
-ImageData ResourceLoader::LoadTexture(const std::filesystem::path& path)
+ImageData ResourceLoader::LoadTexture(
+    const std::filesystem::path& path,
+    TextureFormat format)
 {
+    // R8 → 1, RGB8/SRGB8 → 3, RGBA8/SRGBA8 → 4
+    // This gaurantees that the data is tightly packed for the opengl(or else) to read
+    const int requestedChannels = TextureFormat_to_STBIreqcomp(format);
+
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     ADACHI_CORE_ASSERT(file, "Cannot open texture: {}", path.string());
 
     const auto end = file.tellg();
     ADACHI_CORE_ASSERT(end > 0, "Texture file is empty: {}", path.string());
     ADACHI_CORE_ASSERT(
-        end <= static_cast<std::streamoff>(std::numeric_limits<int>::max()), 
-        "Texture file is too large: {}", 
+        end <= static_cast<std::streamoff>(std::numeric_limits<int>::max()),
+        "Texture file is too large: {}",
         path.string());
-    const auto validFileSize = static_cast<size_t>(end);
 
+    const auto validFileSize = static_cast<size_t>(end);
     std::vector<unsigned char> encoded(validFileSize);
+
     file.seekg(0, std::ios::beg);
-    auto success = bool{file.read(reinterpret_cast<char*>(encoded.data()), static_cast<std::streamsize>(encoded.size()))};
-    ADACHI_CORE_ASSERT(success, "Cannot read texture: ",  path.string());
-    
+    const bool success = static_cast<bool>(file.read(
+        reinterpret_cast<char*>(encoded.data()),
+        static_cast<std::streamsize>(encoded.size())));
+
+    ADACHI_CORE_ASSERT(success, "Cannot read texture: {}", path.string());
+
     int width = 0;
     int height = 0;
     int sourceChannels = 0;
-    
+
+    stbi_set_flip_vertically_on_load_thread(true);
+
     std::unique_ptr<unsigned char, decltype(&stbi_image_free)> decoded(
         stbi_load_from_memory(
             encoded.data(),
@@ -340,19 +372,30 @@ ImageData ResourceLoader::LoadTexture(const std::filesystem::path& path)
             &width,
             &height,
             &sourceChannels,
-            STBI_rgb_alpha),
+            requestedChannels),
         &stbi_image_free);
-    if(!decoded)
+
+    if (!decoded)
     {
         const char* reason = stbi_failure_reason();
-        ADACHI_CORE_ASSERT(decoded, "Cannot decode texture: {} ({})", path.string(), (reason ? reason : "unknown error"));
+        ADACHI_CORE_ERROR(
+            "Cannot decode texture: {} ({})",
+            path.string(),
+            reason ? reason : "unknown error");
+        return {};
     }
 
     ADACHI_CORE_ASSERT(width > 0 && height > 0, "Invalid texture dimensions");
+
     const size_t w = static_cast<size_t>(width);
     const size_t h = static_cast<size_t>(height);
-    ADACHI_CORE_ASSERT(w <= std::numeric_limits<size_t>::max() / 4 / h, "Decoded texture is too large" );
-    const size_t byteCount = w * h * 4;
+    const size_t channels = static_cast<size_t>(requestedChannels);
+
+    ADACHI_CORE_ASSERT(
+        w <= std::numeric_limits<size_t>::max() / channels / h,
+        "Decoded texture is too large");
+
+    const size_t byteCount = w * h * channels;
 
     ImageData image;
     image.width = static_cast<uint32_t>(width);

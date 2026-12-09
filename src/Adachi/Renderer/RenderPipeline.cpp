@@ -1,167 +1,141 @@
 #include "RenderPipeline.h"
-#include "Adachi/Diagnostics/Debug.h"
-#include "Adachi/Diagnostics/Log.h"
-#include "Adachi/Renderer/Buffer.h"
 
+#include "Adachi/Diagnostics/Log.h"
+#include "Adachi/Renderer/Material.h"
+#include "Adachi/Renderer/RenderEnums.h"
+#include "Adachi/Renderer/Renderer.h"
 #include "Adachi/Renderer/UniformValue.h"
+#include "Adachi/Scene/Render/RenderScene.h"
 #include "imgui.h"
+#include <cstdint>
 #include <imgui_impl_glfw.h>
 #include "imgui_impl_opengl3.h"
 
 namespace Adachi {
 
-#pragma region RenderEncoder
-void RenderEncoder::SetUniformBuffer(const std::string& bufferName, const std::string& elementName, const UniformValue& elementValue)
-{
-    // Find the buffer using bufferName
-    auto bufferIt = m_UniformBuffers.find(bufferName);
+#pragma region RenderPipeline Old
+// void RenderPipeline::Execute(Renderer& renderer, Scene& scene)
+// {
+//     renderer.BeginFrame();
 
-    if (bufferIt == m_UniformBuffers.end())
-    {
-        ADACHI_CORE_ASSERT(false, "Uniform buffer {} not found", bufferName);
-    }
+//     renderer.SetupForImGUI();
 
-    const auto& element = bufferIt->second->GetElementByName(elementName);
-    if(!element)
-    {
-        ADACHI_CORE_ASSERT(false, "Uniform element {} of buffer {} not found", elementName, bufferName);
-    }
+//     ImGui::Render();
+//     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
-    const bool valid = std::visit(
-        [&](const auto& value)
-        {
-            return element->Size == sizeof(std::remove_cvref_t<decltype(value)>);
-        },
-        elementValue
-    );
-    ADACHI_CORE_ASSERT(
-        valid,
-        "Value size does not match UniformBuffer {} element {}.",
-        bufferName,
-        elementName
-    );
+//     renderer.EndFrame();
+// }
 
-    m_Renderer.SetUniformBuffer(*bufferIt->second, elementName, elementValue);
-}
-
-void RenderEncoder::SetShaderUniform(const Renderable& renderable, const std::string& uniformName, const UniformValue& uniformValue)
-{
-    auto& shader = renderable.GetMaterial().GetShader(m_Technique);
-    auto& typeBuffer = renderable.GetMaterial().GetCurrentPassDesc(m_Technique).ShaderUniformTypes;
-    auto typeIt = typeBuffer.find(uniformName);
-
-    if (typeIt == typeBuffer.end())
-    {
-        ADACHI_CORE_INFO("Uniform {} not found", uniformName);
-        return;
-    }
-
-    std::visit(
-        [&](const auto& value)
-        {
-            auto requiredSize = ShaderDataTypeSize(typeIt->second);
-            auto receivedSize = sizeof(std::remove_cvref_t<decltype(value)>);
-
-            if(requiredSize != receivedSize)
-            {
-                ADACHI_CORE_INFO(
-                    "Value size does not match: Shader uniform {} requires size {}, receives size {}.",
-                    uniformName,
-                    requiredSize,
-                    receivedSize
-                );
-            }
-        },
-        uniformValue
-    );
-    
-    m_Renderer.SetShaderUniform(shader, uniformName, uniformValue);
-}
-
-void RenderEncoder::BindMaterialOf(const Renderable& renderable)
-{
-    auto& desc = renderable.GetMaterial().GetCurrentPassDesc(m_Technique);
-
-    auto& shader = *desc.Shader;
-    auto& values = desc.ShaderUniformValues;
-    auto& textures = desc.Textures;
-    auto& topology = desc.Topology;
-    auto& depthsetup = desc.DepthSetup;
-    auto& colorsetup = desc.ColorSetting;
-
-    m_Renderer.SetTopology(topology);
-    m_Renderer.SetDepthBuffer(depthsetup);
-    m_Renderer.SetColorMask(colorsetup);
-    m_Renderer.BindShader(shader);
-
-    for(auto& [name, texture]: textures)
-    {
-        m_Renderer.SetShaderTexture(shader, name, *texture);
-    }
-
-    for(const auto&[name, value]: values)
-    {
-        //PrintUniform("pipeline data", name, value);
-        m_Renderer.SetShaderUniform(shader, name, value);
-    }
-}
-
-void RenderEncoder::Draw(const Renderable& renderable)
-{
-    const auto& meshAsset = renderable.GetMeshAsset();
-
-    if (!meshAsset)
-        return;
-
-    for (const auto& mesh : meshAsset->Meshes)
-    {
-        if (!mesh)
-            continue;
-
-        auto& vertexArray = mesh->GetVertexArray();
-        auto& indexBuffer = mesh->GetIndexBuffer();
-
-        m_Renderer.Draw(vertexArray, indexBuffer);
-    }
-}
 #pragma endregion
 
-#pragma region RenderPipeline
-void RenderPipeline::Execute(Renderer& renderer, Scene& scene)
+#pragma region New
+
+void RenderPipeline::Execute(Renderer& renderer, RenderScene& scene)
 {
+    // Sort(Drawable and Cull)
+    const auto& instances = scene.GetInstances();
+    //ADACHI_CORE_INFO("To burn: Instance Size: {}", instances.size());
+
+    m_Drawables.clear();
+    for(int i = 0; i < m_PassCount; i ++)
+    {
+        std::vector<size_t> drawables;
+        for(size_t j=0; j< instances.size();j++)
+        {
+            if(instances[j].m_ShouldDraw[i])    // Cull to complete
+                drawables.push_back(j);
+        }
+        m_Drawables.push_back(std::move(drawables));
+    }
+
+    // Frame begin
     renderer.BeginFrame();
 
-    for(RenderPass& pass: m_Passes)
+    // Loop for every Pass
+    for(int i = 0; i < m_PassCount; i++)
     {
-        //ADACHI_CORE_INFO("Pass executing");
-        
-        renderer.BeginPass(pass.Description);
+        BeginPass(renderer, i, scene);
 
-        // Start taking outside function
-        RenderEncoder encoder(renderer,pass.Description.Technique, m_UniformBuffers);
+        auto& drawables = m_Drawables[i];
+        auto size = drawables.size();
 
-        if(pass.Prepare)
-            pass.Prepare(encoder, scene);
-
-        if(pass.Draw)
+        //ADACHI_CORE_INFO("Drawable Size: {}", size);
+        for(int j=0; j<size;j++)
         {
-            for (auto item : scene.GetRenderables())
+            auto& instance = instances[drawables[j]];
+
+            auto& material = instance.m_Material->m_MaterialForPass[i];
+            BindMaterial(renderer, material, i);
+
+            auto& shader = *material.Shader;
+            auto& uniformValues = instance.m_Values[i];
+            for(auto& [name, value] : uniformValues)
             {
-                if (!pass.Accepts || pass.Accepts(item.Renderable))
-                    {
-                        pass.Draw(encoder, item.Renderable, item.Transform, scene); 
-                    } 
+                shader.SetUniformValue(name, value);
+            }
+
+            auto& meshes = instance.m_MeshAsset->Meshes;
+            for(auto& mesh: meshes)
+            {
+                renderer.Draw(*mesh->GetVertexArray(), *mesh->GetIndexBuffer());
             }
         }
     }
+    // ImGUI pass
 
-    renderer.SetupForImGUI();
+    renderer.SetColorMask({true, true, true, true});
 
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     renderer.EndFrame();
 }
-#pragma endregion
 
+void RenderPipeline::BeginPass(Renderer& renderer, uint32_t passIndex, RenderScene& scene)
+{
+    auto& passInfo = m_PassDescs[passIndex];
+
+    auto sceneSetting = scene.GetColorSetting(passIndex);
+    if(sceneSetting)
+    {
+        renderer.SetColorMask(*sceneSetting);
+    }
+    else {
+        renderer.SetColorMask(passInfo.colorSetting);
+
+    }
+    renderer.SetDepthBuffer(passInfo.depthSetting);
+    
+    auto& framebuffer = passInfo.framebuffer;
+    framebuffer->Bind();
+    framebuffer->ClearBuffer();
+}
+
+void RenderPipeline::BindMaterial(Renderer& renderer, MaterialForPass& material, uint32_t passIndex)
+{
+    auto& shader = *material.Shader;
+    renderer.BindShader(shader);
+
+    for(auto& [name, samplerInfo]: material.TexturesGroup)
+    {
+        for(auto& texture: samplerInfo.Textures)
+        {
+            renderer.BindTexture(*texture);
+        }
+        shader.SetTextureUnit(name, samplerInfo.TextureUnits);
+    }
+
+    for(auto& [name, uniformBufferInfo]: material.UniformBufferGroup)
+    {
+        renderer.BindUniformBuffer(*uniformBufferInfo.Buffer);
+
+        shader.SetUniformBufferBinding(name, uniformBufferInfo.BindingPoint);
+    }
+
+    for(auto& [name, element] : material.ShaderUniformGroup)
+    {
+        shader.SetUniformValue(name, element.Value);
+    }
+}
+#pragma endregion
 }

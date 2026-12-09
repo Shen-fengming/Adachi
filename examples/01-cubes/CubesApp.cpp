@@ -1,6 +1,7 @@
 // Entry Point: src/Adachi/Application/EntryPoint.cpp
 
 #include "Adachi/Core/Application.h"
+#include "Adachi/Renderer/RenderEnums.h"
 #include "Adachi/Scene/Scene.h"
 #include "Adachi/Renderer/Framebuffer.h"
 #include "Adachi/Renderer/RenderPipeline.h"
@@ -16,59 +17,26 @@ public:
         m_Scene = CreateScene<CubeScene>();
         m_Scene->OnAttach();
 
-        std::shared_ptr<Adachi::Framebuffer> m_Framebuffer;
-        m_Framebuffer = Adachi::Framebuffer::CreateDefault();
+        auto fb = Adachi::Framebuffer::CreateDefault(m_Window->GetFramebufferSize().first, m_Window->GetFramebufferSize().second,Adachi::DepthSetting{});
 
-        auto UniformbufferLayout = Adachi::UniformBufferLayout
-        (
+        Adachi::RenderPassDesc rpd {
+            .name = "Geometry",
+            .framebuffer = std::move(fb),
+            .depthSetting = 
             {
-                {"projection", 	Adachi::UniformBufferDataType::Mat4},
-                {"view",		Adachi::UniformBufferDataType::Mat4}
+                true,
+                true,
+                Adachi::CompareOperation::Less
+            },
+            .colorSetting = 
+            {
+                true,
+                true,
+                true,
+                true
             }
-        );
-        std::unique_ptr<Adachi::UniformBuffer> m_Uniformbuffer_view = Adachi::UniformBuffer::Create(UniformbufferLayout, 0);
-
-        m_Pipeline->AddUniformBuffer("Matrices", std::move(m_Uniformbuffer_view));
-
-        Adachi::RenderPass renderPass {
-            .Description = {
-                .Name = "CubeGeometry",
-
-                .Technique = Adachi::PassRenderTechnique::Geometry,
-
-                .Viewport = { 0.0f, 0.0f, 1.0f, 1.0f },
-
-                .Framebuffer = std::move(m_Framebuffer),
-
-                .ColorAttachments = {
-                    {
-                        .loadOperation = Adachi::LoadOperation::Clear,
-                        .clearColor = { 0.05f, 0.05f, 0.08f, 1.0f }
-                    }
-                }
-            },
-
-            .Prepare = [](Adachi::RenderEncoder& renderEncoder, const Adachi::Scene& scene)
-            {
-                // Global Uniform update
-                renderEncoder.SetUniformBuffer("Matrices", "projection", scene.GetProjectionMat());
-                renderEncoder.SetUniformBuffer("Matrices", "view", scene.GetViewMat());
-            },
-
-            .Accepts = [](const Adachi::Renderable& renderable)
-            {
-                return renderable.IsVisible()&&renderable.ShouldRenderInPass(Adachi::PassRenderTechnique::Geometry);
-            },
-
-            .Draw = [](Adachi::RenderEncoder& renderEncoder, const Adachi::Renderable& renderable, const glm::mat4& transform, const Adachi::Scene& scene)
-            {
-                renderEncoder.BindMaterialOf(renderable);
-                renderEncoder.SetShaderUniform(renderable, "u_model", transform);
-                renderEncoder.Draw(renderable);
-            },
         };
-
-        m_Pipeline->AddPass(std::move(renderPass));
+        m_Pipeline->AddPass(std::move(rpd));
 
     };
     ~CubesApp(){

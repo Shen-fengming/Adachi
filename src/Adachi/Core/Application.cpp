@@ -45,7 +45,7 @@ void Application::Run() {
 
     m_Scene->OnUpdate(deltaTime);
 
-    m_Pipeline->Execute(*m_Renderer, *m_Scene);
+    m_Pipeline->Execute(*m_Renderer, m_Scene->m_RenderScene);
   }
 }
 
@@ -94,7 +94,6 @@ bool Application::OnFramebufferResize(FramebufferResizeEvent& e){
   ADACHI_PROFILE_FUNCTION();
 
   m_Window->SetFramebufferSize(e.GetWidth(), e.GetHeight());
-  m_Renderer->Resize(e.GetWidth(), e.GetHeight());
 
   return true;
 }

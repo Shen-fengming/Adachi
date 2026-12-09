@@ -5,20 +5,29 @@
 #include <utility>
 
 #include "CubesScene.h"
+#include "Adachi/Diagnostics/Log.h"
+#include "Adachi/Renderer/Material.h"
 #include "Adachi/Renderer/Mesh.h"
-#include "Adachi/Scene/Scene.h"
+#include "Adachi/Renderer/UniformBuffer.h"
+#include "Adachi/Renderer/UniformValue.h"
 #include "Adachi/Renderer/Buffer.h"
 #include "Adachi/Renderer/RenderEnums.h"
 #include "Adachi/Renderer/Renderable.h"
 #include "Adachi/Renderer/VertexArray.h"
-#include "Adachi/Diagnostics/Debug.h"
+
+#include "Adachi/Resource/ResourceManager.h"
+
+#include "Adachi/Scene/Scene.h"
+#include "Adachi/Scene/Components/RenderableComponent.h"
+#include "Adachi/Scene/Components/TransformComponent.h"
+#include "glm/ext/vector_float3.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
-#include "imgui_impl_opengl3.h"
+
 #include <GLFW/glfw3.h>
 
 float s_cubeVertices[8 * 7] = {
@@ -64,20 +73,10 @@ static const uint16_t s_cubeTriStrip[] =
 	5,
 };
 
-static const uint16_t s_cubeLineList[] =
-{
-	0, 1,
-	0, 2,
-	0, 4,
-	1, 3,
-	1, 5,
-	2, 3,
-	2, 6,
-	3, 7,
-	4, 5,
-	4, 6,
-	5, 7,
-	6, 7,
+static const uint16_t s_cubeLineList[] = {
+    0, 1,  1, 3,  3, 2,  2, 0, // z = +1 face
+    4, 5,  5, 7,  7, 6,  6, 4, // z = -1 face
+    0, 4,  1, 5,  2, 6,  3, 7  // connect the faces
 };
 
 static const uint16_t s_cubeLineStrip[] =
@@ -100,306 +99,352 @@ static const char* topologyNames[] = {
 	"Points"
 };
 
-static Adachi::PrimitiveTopology topologyValues[] = {
-        Adachi::PrimitiveTopology::TriangleList,
-        Adachi::PrimitiveTopology::TriangleStrip,
-		Adachi::PrimitiveTopology::LineList,
-		Adachi::PrimitiveTopology::LineStrip,
-		Adachi::PrimitiveTopology::PointList
-};
-
-CubeScene::CubeScene(Adachi::ResourceManager& resourceManager, Adachi::Window& window):Adachi::Scene("01-Cubes", resourceManager, window){
+CubeScene::CubeScene(Adachi::ResourceManager& resourceManager, Adachi::RenderPipeline& pipeline, Adachi::Window& window):Adachi::Scene("01-Cubes", resourceManager, pipeline, window){
     
-    auto bufferLayout_cube = Adachi::BufferLayout
+    // Uniform Buffer
+	auto ub = Adachi::UniformBuffer::Create(
+		"Matrices", 
+		0, 
+		{
+			{"projection",{Adachi::UniformValueEnum::Mat4, 1}},
+			{"view",{Adachi::UniformValueEnum::Mat4, 1}}
+		}
+	);
+	bool isLegal;
+	ub->SetAndUploadValue("projection", {GetProjectionMat()}, isLegal);
+	ub->SetAndUploadValue("view", {GetViewMat()}, isLegal);
+
+	auto shader = m_ResourceManager.FetchShader("cubes.vs", "cubes.fs");
+
+	auto mat = std::make_shared<Adachi::Material>("Cube Material");
+	mat->AddMaterialForPass(
+		0, 
+		std::move(shader), 
+		{}, 
+		{}, 
+		{
+			{"Matrices", ub}
+		}
+	);
+	
+	auto bufferLayout_cube = Adachi::BufferLayout
 	(
 		{
         {"a_Position",  Adachi::ShaderUniformType::Float3},
         {"a_Color",     Adachi::ShaderUniformType::Float4}
     	}
 	);
-	auto m_VB = Adachi::VertexBuffer::Create(s_cubeVertices, sizeof(s_cubeVertices),std::move(bufferLayout_cube));
+	auto m_VB = Adachi::VertexBuffer::Create(
+		s_cubeVertices, 
+		sizeof(s_cubeVertices),
+		std::move(bufferLayout_cube), 
+		Adachi::PrimitiveTopology::TriangleList
+	);
     
-	//auto m_Shader = Adachi::Shader::Create("cubes_old", "cubes.vs", "cubes.fs");
-	auto m_Shader = m_ResourceManager.FetchShader("cubes.vs", "cubes.fs");
-
-	//auto m_Shader = m_Resources.LoadShader("cubes.vs", "cubes.fs")
 #pragma region Triangle List
-	// auto m_IB_TL = Adachi::IndexBuffer::Create(s_cubeTriList, sizeof(s_cubeTriList));
-	auto m_IB_TL = Adachi::IndexBuffer::Create(s_cubeTriList, sizeof(s_cubeTriList), Adachi::IndexType::UInt16);
+	// Mesh Asset
+	auto m_IB_TL = Adachi::IndexBuffer::Create(s_cubeTriList, std::size(s_cubeTriList), Adachi::IndexType::UInt16, Adachi::PrimitiveTopology::TriangleList);
 
 	auto m_VA_TL = Adachi::VertexArray::Create();
 	m_VA_TL->AddVertexBuffer(m_VB);
-	//m_VA_TL->SetIndexBuffer(m_IB_TL);
 
-	auto m_Mesh_TL = Adachi::Mesh::Create("Cube Mesh TL", m_VA_TL, m_IB_TL);
-	auto m_MeshAsset_TL = std::make_shared<Adachi::MeshAsset>();
-	m_MeshAsset_TL->Meshes.emplace_back(std::move(m_Mesh_TL));
+	auto m_Mesh_TL = Adachi::Mesh::Create("Cube_Mesh_TL", m_VA_TL, m_IB_TL);
 
-	auto m_Material_TL = std::make_shared<Adachi::Material>("Cube Material TL");
-	m_Material_TL->AddShader(
-		Adachi::PassRenderTechnique::Geometry,
-		Adachi::PrimitiveTopology::TriangleList,
-		{
-			true,
-			true,
-			Adachi::CompareOperation::Less
-		},
-		{
-			true,
-			true,
-			true,
-			true
-		},
-		{
-            false,
-            0.5
-        },
-		m_Shader, 
-		{
-			{"u_model", Adachi::ShaderUniformType::Mat4},
-		}
+	auto meshAsset_TL = std::make_shared<Adachi::MeshAsset>();
+	meshAsset_TL->Meshes.emplace_back(std::move(m_Mesh_TL));
+
+	// Entity with a renderable component
+	auto entity_TL = Adachi::Entity::Create("Triangle List");
+	entity_TL->AddComponent<Adachi::RenderableComponent>(1, &m_RenderScene);
+	entity_TL->AddComponent<Adachi::TransformComponent>(
+		glm::vec3(0.0f, 0.0f, -50.0f), 
+		glm::vec3{}, 
+		glm::vec3{1.0f}
 	);
-	m_Materials.push_back(m_Material_TL);
-
-	auto m_Renderable_TL = Adachi::Renderable::CreateRenderable("Cube Renderable TL", std::move(m_MeshAsset_TL), std::move(m_Material_TL));
 
 	for(uint32_t yy=0;yy<11;yy++)
 	{
 		for(uint32_t xx=0;xx<11;xx++)
 		{
-			std::string name = "Cube_TL_" + std::to_string(11*yy+xx);
-			auto m_Entity = Adachi::Entity::Create(std::move(name));
-			m_Entity->SetPosition(glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, -50.0f));
-			m_Entity->SetRenderable(m_Renderable_TL);
-			m_Entities.emplace(m_Entity->GetName(),std::move(m_Entity));
+			auto index =entity_TL->GetComponent<Adachi::RenderableComponent>()->AddRenderablePart(
+				{
+					meshAsset_TL,
+					mat,
+					{
+						glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, 0.0f),
+						glm::vec3{},
+						glm::vec3{1.0f}
+					},
+					true,
+				}, 
+				isLegal
+			);
+
+			entity_TL->GetComponent<Adachi::RenderableComponent>()->AddParameterBinding(
+				index, 
+				0, 
+				"u_model", 
+				[](const Scene&, const Adachi::Entity& entity, const Adachi::RenderablePart renderablePart) -> Adachi::UniformValue
+				{
+					const auto* transform = entity.GetComponent<Adachi::TransformComponent>();
+
+					return transform->GetTransformMatrix()
+						* renderablePart.transform.GetLocalMatrix();
+				}
+			);
 		}
 	}
+
+	m_Entities.emplace(entity_TL->GetName(),std::move(entity_TL));
 
 #pragma endregion
 
 #pragma region Triangle Strip
-	auto m_IB_TS = Adachi::IndexBuffer::Create(s_cubeTriStrip, sizeof(s_cubeTriStrip),Adachi::IndexType::UInt16);
+	// Mesh Asset
+	auto m_IB_TS = Adachi::IndexBuffer::Create(s_cubeTriStrip, std::size(s_cubeTriStrip), Adachi::IndexType::UInt16, Adachi::PrimitiveTopology::TriangleStrip);
 
 	auto m_VA_TS = Adachi::VertexArray::Create();
 	m_VA_TS->AddVertexBuffer(m_VB);
-	//m_VA_TS->SetIndexBuffer(m_IB_TS);
 
-	auto m_Mesh_TS = Adachi::Mesh::Create("Cube Mesh TS", m_VA_TS, m_IB_TS);
-	auto m_MeshAsset_TS = std::make_shared<Adachi::MeshAsset>();
-	m_MeshAsset_TS->Meshes.emplace_back(std::move(m_Mesh_TS));
+	auto m_Mesh_TS = Adachi::Mesh::Create("Cube_Mesh_TS", m_VA_TS, m_IB_TS);
+	
+	auto meshAsset_TS = std::make_shared<Adachi::MeshAsset>();
+	meshAsset_TS->Meshes.emplace_back(std::move(m_Mesh_TS));
 
-	auto m_Material_TS = std::make_shared<Adachi::Material>("Cube Material TS");
-	m_Material_TS->AddShader(
-		Adachi::PassRenderTechnique::Geometry,
-		Adachi::PrimitiveTopology::TriangleStrip,
-		{
-			true,
-			true,
-			Adachi::CompareOperation::Less
-		},
-		{
-			true,
-			true,
-			true,
-			true
-		},
-		{
-            false,
-            0.5
-        },
-		m_Shader, 
-		{
-			{"u_model", Adachi::ShaderUniformType::Mat4},
-		}
+	// Entity with component
+	auto entity_TS = Adachi::Entity::Create("Triangle Strip");
+	entity_TS->AddComponent<Adachi::RenderableComponent>(1, &m_RenderScene);
+	entity_TS->AddComponent<Adachi::TransformComponent>(
+		glm::vec3(0.0f, 0.0f, -50.0f), 
+		glm::vec3{}, 
+		glm::vec3{1.0f}
 	);
-	m_Materials.push_back(m_Material_TS);
-
-	auto m_Renderable_TS = Adachi::Renderable::CreateRenderable("Cube Renderable TS",std::move(m_MeshAsset_TS), std::move(m_Material_TS));
 
 	for(uint32_t yy=0;yy<11;yy++)
 	{
 		for(uint32_t xx=0;xx<11;xx++)
 		{
-			std::string name = "Cube_TS_" + std::to_string(11*yy+xx);
-			auto m_Entity = Adachi::Entity::Create(std::move(name));
-			m_Entity->SetPosition(glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, -50.0f));
-			m_Entity->SetRenderable(m_Renderable_TS);
-			m_Entities.emplace(m_Entity->GetName(),std::move(m_Entity));
+			auto index = entity_TS->GetComponent<Adachi::RenderableComponent>()->AddRenderablePart(
+				{
+					meshAsset_TS,
+					mat,
+					{
+						glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, 0.0f),
+						glm::vec3{},
+						glm::vec3{1.0f}
+					},
+					true
+				}, 
+				isLegal
+			);
+
+			entity_TS->GetComponent<Adachi::RenderableComponent>()->AddParameterBinding(
+				index, 
+				0, 
+				"u_model", 
+				[](const Scene&, const Adachi::Entity& entity, const Adachi::RenderablePart renderablePart) -> Adachi::UniformValue
+				{
+					const auto* transform = entity.GetComponent<Adachi::TransformComponent>();
+
+					return transform->GetTransformMatrix()
+						* renderablePart.transform.GetLocalMatrix();
+				}
+			);
+
 		}
 	}
+
+	m_Entities.emplace(entity_TS->GetName(),std::move(entity_TS));
 #pragma endregion
 
 #pragma region Line List
-	auto m_IB_LL = Adachi::IndexBuffer::Create(s_cubeLineList, sizeof(s_cubeLineList),Adachi::IndexType::UInt16);
+	// Mesh Asset
+	auto m_IB_LL = Adachi::IndexBuffer::Create(s_cubeLineList, std::size(s_cubeLineList), Adachi::IndexType::UInt16, Adachi::PrimitiveTopology::LineList);
 
 	auto m_VA_LL = Adachi::VertexArray::Create();
 	m_VA_LL->AddVertexBuffer(m_VB);
 
-	auto m_Mesh_LL = Adachi::Mesh::Create("Cube Mesh LL", m_VA_LL, m_IB_LL);
-	auto m_MeshAsset_LL = std::make_shared<Adachi::MeshAsset>();
-	m_MeshAsset_LL->Meshes.emplace_back(std::move(m_Mesh_LL));
+	auto m_Mesh_LL = Adachi::Mesh::Create("Cube_Mesh_LL", m_VA_LL, m_IB_LL);
+	
+	auto meshAsset_LL = std::make_shared<Adachi::MeshAsset>();
+	meshAsset_LL->Meshes.emplace_back(std::move(m_Mesh_LL));
 
-	auto m_Material_LL = std::make_shared<Adachi::Material>("Cube Material LL");
-	m_Material_LL->AddShader(
-		Adachi::PassRenderTechnique::Geometry,
-		Adachi::PrimitiveTopology::LineList,
-		{
-			true,
-			true,
-			Adachi::CompareOperation::Less
-		},
-		{
-			true,
-			true,
-			true,
-			true
-		},
-		{
-            false,
-            0.5
-        },
-		m_Shader, 
-		{
-			{"u_model", Adachi::ShaderUniformType::Mat4},
-		}
+	// Entity with component
+	auto entity_LL = Adachi::Entity::Create("Line List");
+	entity_LL->AddComponent<Adachi::RenderableComponent>(1, &m_RenderScene);
+	entity_LL->AddComponent<Adachi::TransformComponent>(
+		glm::vec3(0.0f, 0.0f, -50.0f), 
+		glm::vec3{}, 
+		glm::vec3{1.0f}
 	);
-	m_Materials.push_back(m_Material_LL);
-
-	auto m_Renderable_LL = Adachi::Renderable::CreateRenderable("Cube Renderable LL", std::move(m_MeshAsset_LL), std::move(m_Material_LL));
 
 	for(uint32_t yy=0;yy<11;yy++)
 	{
 		for(uint32_t xx=0;xx<11;xx++)
 		{
-			std::string name = "Cube_LL_" + std::to_string(11*yy+xx);
-			auto m_Entity = Adachi::Entity::Create(std::move(name));
-			m_Entity->SetPosition(glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, -50.0f));
-			m_Entity->SetRenderable(m_Renderable_LL);
-			m_Entities.emplace(m_Entity->GetName(),std::move(m_Entity));
+			auto index = entity_LL->GetComponent<Adachi::RenderableComponent>()->AddRenderablePart(
+				{
+					meshAsset_LL,
+					mat,
+					{
+						glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, 0.0f),
+						glm::vec3{},
+						glm::vec3{1.0f}
+					},
+					true
+				}, 
+				isLegal
+			);
+
+			entity_LL->GetComponent<Adachi::RenderableComponent>()->AddParameterBinding(
+				index, 
+				0, 
+				"u_model", 
+				[](const Scene&, const Adachi::Entity& entity, const Adachi::RenderablePart renderablePart) -> Adachi::UniformValue
+				{
+					const auto* transform = entity.GetComponent<Adachi::TransformComponent>();
+
+					return transform->GetTransformMatrix()
+						* renderablePart.transform.GetLocalMatrix();
+				}
+			);
+
 		}
 	}
+
+	m_Entities.emplace(entity_LL->GetName(),std::move(entity_LL));
 #pragma endregion
 
 #pragma region Line Strip
-	auto m_IB_LS = Adachi::IndexBuffer::Create(s_cubeLineStrip, sizeof(s_cubeLineStrip),Adachi::IndexType::UInt16);
+	// Mesh Asset
+	auto m_IB_LS = Adachi::IndexBuffer::Create(s_cubeLineStrip, std::size(s_cubeLineStrip), Adachi::IndexType::UInt16, Adachi::PrimitiveTopology::LineStrip);
 
 	auto m_VA_LS = Adachi::VertexArray::Create();
 	m_VA_LS->AddVertexBuffer(m_VB);
 
-	auto m_Mesh_LS = Adachi::Mesh::Create("Cube Mesh LS", m_VA_LS, m_IB_LS);
-	auto m_MeshAsset_LS = std::make_shared<Adachi::MeshAsset>();
-	m_MeshAsset_LS->Meshes.emplace_back(std::move(m_Mesh_LS));
+	auto m_Mesh_LS = Adachi::Mesh::Create("Cube_Mesh_LS", m_VA_LS, m_IB_LS);
+	
+	auto meshAsset_LS = std::make_shared<Adachi::MeshAsset>();
+	meshAsset_LS->Meshes.emplace_back(std::move(m_Mesh_LS));
 
-	auto m_Material_LS = std::make_shared<Adachi::Material>("Cube Material LS");
-	m_Material_LS->AddShader(
-		Adachi::PassRenderTechnique::Geometry,
-		Adachi::PrimitiveTopology::LineStrip,
-		{
-			true,
-			true,
-			Adachi::CompareOperation::Less
-		},
-		{
-			true,
-			true,
-			true,
-			true
-		},
-		{
-            false,
-            0.5
-        },
-		m_Shader, 
-		{
-			{"u_model", Adachi::ShaderUniformType::Mat4},
-		}
+	// Entity with component
+	auto entity_LS = Adachi::Entity::Create("Line Strip");
+	entity_LS->AddComponent<Adachi::RenderableComponent>(1, &m_RenderScene);
+	entity_LS->AddComponent<Adachi::TransformComponent>(
+		glm::vec3(0.0f, 0.0f, -50.0f), 
+		glm::vec3{}, 
+		glm::vec3{1.0f}
 	);
-	m_Materials.push_back(m_Material_LS);
-
-	auto m_Renderable_LS = Adachi::Renderable::CreateRenderable("Cube Renderable LS", std::move(m_MeshAsset_LS), std::move(m_Material_LS));
 
 	for(uint32_t yy=0;yy<11;yy++)
 	{
 		for(uint32_t xx=0;xx<11;xx++)
 		{
-			std::string name = "Cube_LS_" + std::to_string(11*yy+xx);
-			auto m_Entity = Adachi::Entity::Create(std::move(name));
-			m_Entity->SetPosition(glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, -50.0f));
-			m_Entity->SetRenderable(m_Renderable_LS);
-			m_Entities.emplace(m_Entity->GetName(),std::move(m_Entity));
+			auto index = entity_LS->GetComponent<Adachi::RenderableComponent>()->AddRenderablePart(
+				{
+					meshAsset_LS,
+					mat,
+					{
+						glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, 0.0f),
+						glm::vec3{},
+						glm::vec3{1.0f}
+					},
+					true
+				}, 
+				isLegal
+			);
+
+			entity_LS->GetComponent<Adachi::RenderableComponent>()->AddParameterBinding(
+				index, 
+				0, 
+				"u_model", 
+				[](const Scene&, const Adachi::Entity& entity, const Adachi::RenderablePart renderablePart) -> Adachi::UniformValue
+				{
+					const auto* transform = entity.GetComponent<Adachi::TransformComponent>();
+
+					return transform->GetTransformMatrix()
+						* renderablePart.transform.GetLocalMatrix();
+				}
+			);
+
 		}
 	}
+
+	m_Entities.emplace(entity_LS->GetName(),std::move(entity_LS));
 #pragma endregion
 
 #pragma region Points
-	auto m_IB_P = Adachi::IndexBuffer::Create(s_cubePoints, sizeof(s_cubePoints),Adachi::IndexType::UInt16);
+	// Mesh Asset
+	auto m_IB_PL = Adachi::IndexBuffer::Create(s_cubePoints, std::size(s_cubePoints), Adachi::IndexType::UInt16, Adachi::PrimitiveTopology::PointList);
 
-	auto m_VA_P = Adachi::VertexArray::Create();
-	m_VA_P->AddVertexBuffer(m_VB);
+	auto m_VA_PL = Adachi::VertexArray::Create();
+	m_VA_PL->AddVertexBuffer(m_VB);
 
-	auto m_Mesh_P = Adachi::Mesh::Create("Cube Mesh LS", m_VA_P, m_IB_P);
-	auto m_MeshAsset_P = std::make_shared<Adachi::MeshAsset>();
-	m_MeshAsset_P->Meshes.emplace_back(std::move(m_Mesh_P));
-
-	auto m_Material_P = std::make_shared<Adachi::Material>("Cube Material P");
-	m_Material_P->AddShader(
-		Adachi::PassRenderTechnique::Geometry,
-		Adachi::PrimitiveTopology::PointList,
-		{
-			true,
-			true,
-			Adachi::CompareOperation::Less
-		},
-		{
-			true,
-			true,
-			true,
-			true
-		},
-		{
-            false,
-            0.5
-        },
-		m_Shader, 
-		{
-			{"u_model", Adachi::ShaderUniformType::Mat4},
-		}
-	);
-	m_Materials.push_back(m_Material_P);
+	auto m_Mesh_PL = Adachi::Mesh::Create("Cube_Mesh_PL", m_VA_PL, m_IB_PL);
 	
-	auto m_Renderable_P = Adachi::Renderable::CreateRenderable("Cube Renderable P", std::move(m_MeshAsset_P), std::move(m_Material_P));
+	auto meshAsset_PL = std::make_shared<Adachi::MeshAsset>();
+	meshAsset_PL->Meshes.emplace_back(std::move(m_Mesh_PL));
+
+	// Entity with component
+	auto entity_PL = Adachi::Entity::Create("Points");
+	entity_PL->AddComponent<Adachi::RenderableComponent>(1, &m_RenderScene);
+	entity_PL->AddComponent<Adachi::TransformComponent>(
+		glm::vec3(0.0f, 0.0f, -50.0f), 
+		glm::vec3{}, 
+		glm::vec3{1.0f}
+	);
 
 	for(uint32_t yy=0;yy<11;yy++)
 	{
 		for(uint32_t xx=0;xx<11;xx++)
 		{
-			std::string name = "Cube_P_" + std::to_string(11*yy+xx);
-			auto m_Entity = Adachi::Entity::Create(std::move(name));
-			m_Entity->SetPosition(glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, -50.0f));
-			m_Entity->SetRenderable(m_Renderable_P);
-			m_Entities.emplace(m_Entity->GetName(),std::move(m_Entity));
+			auto index = entity_PL->GetComponent<Adachi::RenderableComponent>()->AddRenderablePart(
+				{
+					meshAsset_PL,
+					mat,
+					{
+						glm::vec3(-15.0f+float(xx)*3.0f, -15.0f+float(yy)*3.0f, 0.0f),
+						glm::vec3{},
+						glm::vec3{1.0f}
+					},
+					true
+				}, 
+				isLegal
+			);
+
+			entity_PL->GetComponent<Adachi::RenderableComponent>()->AddParameterBinding(
+				index, 
+				0, 
+				"u_model", 
+				[](const Scene&, const Adachi::Entity& entity, const Adachi::RenderablePart renderablePart) -> Adachi::UniformValue
+				{
+					const auto* transform = entity.GetComponent<Adachi::TransformComponent>();
+
+					return transform->GetTransformMatrix()
+						* renderablePart.transform.GetLocalMatrix();
+				}
+			);
+
 		}
 	}
+
+	m_Entities.emplace(entity_PL->GetName(),std::move(entity_PL));
 #pragma endregion
 
 	for(auto& [name, entity]: m_Entities)
 	{
-		if(entity->GetRenderable()->GetMaterial().GetCurrentTopology(Adachi::PassRenderTechnique::Geometry) == m_currentTopology)
+		auto renderComponent = entity->GetComponent<Adachi::RenderableComponent>();
+		if(name == m_currentTopology)
 		{
-			entity->GetRenderable()->SetVisible(true);
+			renderComponent->Enable();
 		}
 		else 
 		{
-			entity->GetRenderable()->SetVisible(false);
+			renderComponent->Disable();
 		}
+
+		renderComponent->Sync(*this, *entity, m_RenderScene);
 	}
-
-	m_Renderable_TL.reset();
-	m_Shader.reset();
-	m_Mesh_TL.reset();
-	m_VA_TL.reset();
-
-	ADACHI_APP_ASSERT((!m_VA_TL)&&(!m_Shader)&&(!m_Material_TL)&&(!m_Mesh_TL), "It should be empty");
 }
 
 void CubeScene::OnAttach()
@@ -430,37 +475,37 @@ void CubeScene::OnUpdate(float time)
             topologyNames,
             static_cast<int>(std::size(topologyNames))))
     {
-        m_currentTopology = topologyValues[selectedIndex];
+        m_currentTopology = topologyNames[selectedIndex];
         m_topologyChanged = true;
     }
 	ImGui::End();
 
-	if(m_topologyChanged)
+	for(auto& [name, entity]: m_Entities)
 	{
-		for(auto& [name, entity]: m_Entities)
+		auto renderComponent = entity->GetComponent<Adachi::RenderableComponent>();
+		
+		if(m_topologyChanged)
 		{
-			if(entity->GetRenderable()->GetMaterial().GetCurrentTopology(Adachi::PassRenderTechnique::Geometry) == m_currentTopology)
+			ADACHI_APP_INFO("Topology Changed to: {}", m_currentTopology);
+			if(name == m_currentTopology)
 			{
-				entity->GetRenderable()->SetVisible(true);
+				ADACHI_APP_INFO("Entity {} enabled", name);
+				renderComponent->Enable();
 			}
 			else 
 			{
-				entity->GetRenderable()->SetVisible(false);
+				renderComponent->Disable();
 			}
 		}
 
-		m_topologyChanged = false;
+		renderComponent->Sync(*this, *entity, m_RenderScene);
 	}
 
-	// Change Material property
 	if(m_colorWriteChanged)
 	{
-		for(auto& material: m_Materials)
-		{
-			material->SetColorWrite(m_R, m_G, m_B, m_A);
-		}
-
-		m_colorWriteChanged = false;
+		m_RenderScene.SetColorSetting(0, {m_R, m_G, m_B, m_A});
 	}
 
+	m_topologyChanged = false;
+	m_colorWriteChanged = false;
 }
